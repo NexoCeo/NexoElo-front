@@ -45,3 +45,9 @@ export function nomeArquivoRelatorio(
     .toString()
     .padStart(2, "0")}.pdf`;
 }
+
+export async function obterDiasComMovimento(signal?: AbortSignal): Promise<string[]> {
+  const response = await api.get<string[]>("Relatorios/periodos-disponiveis", {signal});
+  if (!Array.isArray(response.data)) throw new Error("Resposta inválida de períodos");
+  return [...new Set(response.data.filter(d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort().reverse();
+}
