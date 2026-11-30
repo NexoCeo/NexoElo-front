@@ -42,7 +42,6 @@ const DIAS: Array<{ key: DiaFuncionamentoKey; label: string; short: string }> = 
   { key: "Sabado", label: "Sabado", short: "Sab" },
 ];
 
-const DIAS_UTEIS = new Set<DiaFuncionamentoKey>([
   "Segunda",
   "Terca",
   "Quarta",
@@ -656,11 +655,7 @@ export default function Funcionamento() {
               <details className={styles.configCard} open={expandedBlock==="days"}>
                 <summary className={styles.configToggle} onClick={event=>{event.preventDefault();if(!saving)setExpandedBlock(current=>current==="days"?null:"days");}}><FaCalendarAlt aria-hidden="true"/><span>{t("hours.daysTitle")}</span><FaChevronDown aria-hidden="true"/></summary>
                 <div className={styles.configBody}>
-                  <div className={`${styles.cardHeader} ${styles.daysQuickActions}`}><div className={styles.presets} aria-label={t("hours.quickSelect")}>
-                    <button type="button" onClick={() => setDiasSelecionados(DIAS_UTEIS)}>{t("hours.weekdays")}</button>
-                    <button type="button" onClick={() => setDiasSelecionados(new Set(DIAS.map((dia) => dia.key)))}>{t("hours.allDays")}</button>
-                    <button type="button" onClick={() => setDiasSelecionados(new Set())}>{t("hours.none")}</button>
-                  </div>
+                  <div className={`${styles.cardHeader} ${styles.daysQuickActions}`}>
                     {temHorariosPersonalizados && <button type="button" className={`${styles.customizeButton} ${styles.daysCustomize}`} style={{minHeight:28,padding:"4px 12px",background:"#2563eb",color:"#fff",border:0}} disabled={saving} onClick={openCustomModalFromDays}>Personalizar</button>}
                 </div>
 
