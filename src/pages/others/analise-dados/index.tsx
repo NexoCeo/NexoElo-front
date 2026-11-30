@@ -1,3 +1,4 @@
+import FilterDropdown from "@/components/filter-dropdown";
 import PeriodFilter,{usePeriodFilter,dataLocal} from "@/components/period-filter";
 import { useLocation, useNavigate } from "react-router-dom";
 import api from "@/services/api";
@@ -170,23 +171,6 @@ export default function AnaliseDados() {
   useEffect(() => { if (erro) showNotification({type:"error",title:t("analytics.error"),message:erro}); }, [erro, showNotification, t]);
   const [profissionais, setProfissionais] = useState<Profissional[]>([]);
   const [professionalFilter, setProfessionalFilter] = useState("TODOS");
-  const [openMetricsFilter, setOpenMetricsFilter] = useState<"periodo" | "profissional" | null>(null);
-  const metricsFiltersRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!openMetricsFilter) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!metricsFiltersRef.current?.contains(event.target as Node)) setOpenMetricsFilter(null);
-    };
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpenMetricsFilter(null);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onEscape);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onEscape);
-    };
-  }, [openMetricsFilter]);
   const movementDays=useMemo(()=>[...new Set(historico.map(item=>new Date(item.DataAgendamento)).filter(date=>Number.isFinite(date.getTime())).map(dataLocal))].sort().reverse(),[historico]);
   const filter=usePeriodFilter(movementDays,carregando);
   const {range,periodoValido}=filter;
@@ -416,51 +400,14 @@ export default function AnaliseDados() {
   if (carregando) return <LoadingState label={t("analytics.loading")} variant="metrics" />;
   return <main className={styles.container} style={cssVars}>
     <nav aria-label={pt ? "Categorias de métricas" : "Metric categories"} style={{display:"flex",gap:8,overflowX:"auto",paddingBottom:5,marginBottom:16}}>
-      {tabs.map(tab => <button key={tab.id} type="button" aria-pressed={activeTab === tab.id} onClick={() => { navigate(`${metricsBase}/${tabPaths[tab.id]}`); setOpenMetricsFilter(null); }} style={{flex:"0 0 auto",whiteSpace:"nowrap",padding:"11px 18px",font:"inherit",fontWeight:activeTab === tab.id ? 700 : 500,cursor:"pointer",border:0,borderBottom:activeTab === tab.id ? "3px solid var(--analysis-primary)" : "3px solid transparent",borderRadius:"9px 9px 5px 5px",background:activeTab === tab.id ? "var(--theme-primary-soft)" : "transparent",color:activeTab === tab.id ? "var(--theme-primary-text)" : "var(--analysis-muted)"}}>{tab.label}</button>)}
+      {tabs.map(tab => <button key={tab.id} type="button" aria-pressed={activeTab === tab.id} onClick={() => { navigate(`${metricsBase}/${tabPaths[tab.id]}`); }} style={{flex:"0 0 auto",whiteSpace:"nowrap",padding:"11px 18px",font:"inherit",fontWeight:activeTab === tab.id ? 700 : 500,cursor:"pointer",border:0,borderBottom:activeTab === tab.id ? "3px solid var(--analysis-primary)" : "3px solid transparent",borderRadius:"9px 9px 5px 5px",background:activeTab === tab.id ? "var(--theme-primary-soft)" : "transparent",color:activeTab === tab.id ? "var(--theme-primary-text)" : "var(--analysis-muted)"}}>{tab.label}</button>)}
     </nav>
-    <header className={styles.dashboardFilters} aria-label="Filtros das métricas" ref={metricsFiltersRef}>
-      {activeTab === "customers" ? <div className={styles.topFilter} style={{flex:"1 1 100%",maxWidth:"none"}}>
-        <span>{pt ? "Período de recorrência" : "Recurrence period"}</span>
-        <button type="button" className={styles.filterInput} aria-label={pt ? "Período de recorrência" : "Recurrence period"} aria-haspopup="listbox" aria-controls="metrics-recurrence-options" aria-expanded={openMetricsFilter === "periodo"} onClick={() => setOpenMetricsFilter(open => open === "periodo" ? null : "periodo")}>
-          <FaCalendarAlt aria-hidden="true" />
-          <span className={styles.filterValue}>{pt ? "Últimos" : "Last"} {recurrenceMonths} {pt ? "meses" : "months"}</span>
-          <FaChevronDown aria-hidden="true" />
-        </button>
-        {openMetricsFilter === "periodo" && <div id="metrics-recurrence-options" className={styles.filterOptions} role="listbox" aria-label={pt ? "Selecionar período de recorrência" : "Select recurrence period"}>
-          {[3,6,12,24].map(months => <button key={months} type="button" role="option" aria-selected={recurrenceMonths === months} className={recurrenceMonths === months ? styles.filterOptionSelected : ""} onClick={() => {if (months !== recurrenceMonths) {setRecurrence(null);setRecurrenceError(false);setRecurrenceMonths(months);}setOpenMetricsFilter(null);}}>
-            {pt ? "Últimos" : "Last"} {months} {pt ? "meses" : "months"}{recurrenceMonths === months && <span aria-hidden="true">✓</span>}
-          </button>)}
-        </div>}
-      </div> : <>
+    <header className={styles.dashboardFilters} aria-label="Filtros das métricas">
+      {activeTab === "customers" ?
+      <FilterDropdown className={styles.recurrenceField} internalLabel label={pt?"Período de recorrência":"Recurrence period"} icon={<FaCalendarAlt/>} value={String(recurrenceMonths)} options={[3,6,12,24].map(months=>({value:String(months),label:(pt?"Últimos":"Last")+" "+months+" "+(pt?"meses":"months")}))} onChange={value=>{const months=Number(value);if(months!==recurrenceMonths){setRecurrence(null);setRecurrenceError(false);setRecurrenceMonths(months);}}}/>
+      : <>
       <div className={styles.sharedPeriodFilters}><PeriodFilter filter={filter}/></div>
-      <div className={styles.professionalField}>
-        <span>Profissional</span>
-        <div className={styles.topFilter}>
-        <button type="button" className={styles.filterInput}
-          aria-label="Profissional das métricas"
-          aria-haspopup="listbox"
-          aria-controls="metrics-professional-options"
-          aria-expanded={openMetricsFilter === "profissional"}
-          onClick={() => setOpenMetricsFilter(open => open === "profissional" ? null : "profissional")}>
-          <FaUsers aria-hidden="true" />
-          <span className={styles.filterValue}>{professionalFilter === "TODOS" ? "Todos os profissionais" : (profissionais.find(item => String(item.Id) === professionalFilter)?.Nome || "Todos os profissionais")}</span>
-          <FaChevronDown aria-hidden="true" />
-        </button>
-        {openMetricsFilter === "profissional" && (
-          <div id="metrics-professional-options" className={styles.filterOptions} role="listbox" aria-label="Selecionar profissional">
-            {[{value:"TODOS",label:"Todos os profissionais"}, ...profissionais.map(item => ({value:String(item.Id),label:formatPersonName(item.Nome) || item.Email}))].map(option => (
-              <button type="button" role="option" aria-selected={professionalFilter === option.value}
-                className={professionalFilter === option.value ? styles.filterOptionSelected : ""}
-                key={option.value}
-                onClick={() => { setProfessionalFilter(option.value); setOpenMetricsFilter(null); }}>
-                {option.label}
-                {professionalFilter === option.value && <span aria-hidden="true">✓</span>}
-              </button>
-            ))}
-          </div>
-        )}
-        </div>
-      </div>
+      <FilterDropdown className={styles.professionalField} label="Profissional" icon={<FaUsers/>} value={professionalFilter} options={[{value:"TODOS",label:"Todos os profissionais"}, ...profissionais.map(item=>({value:String(item.Id),label:formatPersonName(item.Nome)||item.Email}))]} onChange={setProfessionalFilter}/>
       </>}
     </header>
     {activeTab === "finance" && <>
