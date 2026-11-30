@@ -75,7 +75,7 @@ export function usePeriodFilter(historyDays?:string[], historyLoading=false) {
 }
 export default function PeriodFilter({filter,disabled=false}:{filter:ReturnType<typeof usePeriodFilter>;disabled?:boolean}) {
  const {t,lang}=useLanguage();
- const {periodo,setPeriodo,modoPeriodo,setModoPeriodo,dias,consultandoDias,anos,datas,setDatas,ano,mes,semanas,semanaSelecionada,setSemanaSelecionada,semanaFim,temMovimento}=filter;
+ const {periodo,setPeriodo,modoPeriodo,setModoPeriodo,dias,consultandoDias,anos,datas,setDatas,ano,semanas,semanaSelecionada,setSemanaSelecionada,semanaFim,temMovimento}=filter;
  return <>          <label className={styles.periodField}>{lang==="pt"?"Período":"Period"}
             <select className={styles.periodControl} value={modoPeriodo} onChange={e=>{setModoPeriodo(e.target.value);if(e.target.value==="month"&&!dias.some(d=>d.startsWith(periodo)))setPeriodo((dias[0]??mesAtual()).slice(0,7));}} disabled={disabled||consultandoDias}>
               {([["month","Mês de referência","Reference month"],["week","Últimos 7 dias","Last 7 days"],["day","Diário","Daily"],["calendarWeek","Semanal","Weekly"],["3","Últimos 3 meses","Last 3 months"],["6","Últimos 6 meses","Last 6 months"],["12","Últimos 12 meses","Last 12 months"],["24","Últimos 24 meses","Last 24 months"],["annual","Anual","Annual"],["custom","Personalizado","Custom"]] as const).filter(([v])=>(v==="custom" || v==="day") || (dias.length>0 && (["month","annual","calendarWeek"].includes(v)||temMovimento(periodoRapido(v,ano))))).map(([v,pt,en])=><option key={v} value={v}>{lang==="pt"?pt:en}</option>)}
