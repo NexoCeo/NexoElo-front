@@ -532,3 +532,7 @@
  .customerProfile .customerProfileChart{grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr)!important;gap:8px!important}
  .customerProfileChart>div:last-child>div{font-size:11px!important;gap:4px!important}
 }
+
+.sharedPeriodFilters{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;min-width:0;flex:1 1 360px;max-width:100%}
+.sharedPeriodFilters>*{flex:1 1 160px;min-width:0}
+@media(max-width:760px){.sharedPeriodFilters{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.sharedPeriodFilters>*:only-child{grid-column:1/-1}}
