@@ -1,3 +1,5 @@
+import FilterDropdown from "@/components/filter-dropdown";
+import {FaCalendarAlt,FaCalendarWeek} from "react-icons/fa";
 import {useState,useMemo,useEffect,useRef} from "react";
 import {useLanguage} from "@/context/LanguageContext";
 import {useUser} from "@/context/UserContext";
@@ -76,23 +78,13 @@ export function usePeriodFilter(historyDays?:string[], historyLoading=false) {
 export default function PeriodFilter({filter,disabled=false}:{filter:ReturnType<typeof usePeriodFilter>;disabled?:boolean}) {
  const {t,lang}=useLanguage();
  const {periodo,setPeriodo,modoPeriodo,setModoPeriodo,dias,consultandoDias,anos,datas,setDatas,ano,semanas,semanaSelecionada,setSemanaSelecionada,semanaFim,temMovimento}=filter;
- return <>          <label className={styles.periodField}>{lang==="pt"?"Período":"Period"}
-            <select className={styles.periodControl} value={modoPeriodo} onChange={e=>{setModoPeriodo(e.target.value);if(e.target.value==="month"&&!dias.some(d=>d.startsWith(periodo)))setPeriodo((dias[0]??mesAtual()).slice(0,7));}} disabled={disabled||consultandoDias}>
-              {([["month","Mês de referência","Reference month"],["week","Últimos 7 dias","Last 7 days"],["day","Diário","Daily"],["calendarWeek","Semanal","Weekly"],["3","Últimos 3 meses","Last 3 months"],["6","Últimos 6 meses","Last 6 months"],["12","Últimos 12 meses","Last 12 months"],["24","Últimos 24 meses","Last 24 months"],["annual","Anual","Annual"],["custom","Personalizado","Custom"]] as const).filter(([v])=>(v==="custom" || v==="day") || (dias.length>0 && (["month","annual","calendarWeek"].includes(v)||temMovimento(periodoRapido(v,ano))))).map(([v,pt,en])=><option key={v} value={v}>{lang==="pt"?pt:en}</option>)}
-            </select>
-          </label>
-          {modoPeriodo==="annual"&&<label className={styles.periodField}>{lang==="pt"?"Ano":"Year"}<select className={styles.periodControl} value={ano} onChange={e=>setPeriodo(dias.find(d=>d.startsWith(e.target.value+"-"))!.slice(0,7))}>{anos.map(y=><option key={y}>{y}</option>)}</select></label>}
-          {modoPeriodo==="calendarWeek"&&<label className={styles.periodField}>{lang==="pt"?"Semana":"Week"}<select className={styles.periodControl} value={semanaSelecionada} onChange={e=>setSemanaSelecionada(e.target.value)}>{semanas.map(d=><option key={d} value={d}>{d.split("-").reverse().join("/")} – {semanaFim(d).split("-").reverse().join("/")}</option>)}</select></label>}
-          {modoPeriodo==="custom"&&<div className={styles.dateRange}><label>{lang==="pt"?"Início":"Start"}<input type="text" inputMode="numeric" placeholder="DD/MM/AAAA" maxLength={10} className={styles.periodControl} value={datas.inicio} onChange={e=>setDatas({...datas,inicio:formatarDataDigitada(e.target.value)})} aria-invalid={Boolean(datas.inicio && !dataDigitadaParaIso(datas.inicio))}/></label><label>{lang==="pt"?"Fim":"End"}<input type="text" inputMode="numeric" placeholder="DD/MM/AAAA" maxLength={10} className={styles.periodControl} value={datas.fim} onChange={e=>setDatas({...datas,fim:formatarDataDigitada(e.target.value)})} aria-invalid={Boolean(datas.fim && !dataDigitadaParaIso(datas.fim))}/></label></div>}
-        {modoPeriodo==="month"&&<label className={styles.periodField}>
-          <span>{t("reports.reference")}</span>
-          <select className={styles.periodControl} value={periodo} disabled={disabled||consultandoDias||!dias.length} onChange={event=>setPeriodo(event.target.value)}>
-            {[...new Set(dias.map(d=>d.slice(0,7)))].sort().reverse().map(value=>{
-              const [year,month]=value.split("-").map(Number);
-              return <option key={value} value={value}>{new Intl.DateTimeFormat(lang==="pt"?"pt-BR":"en-US",{month:"long",year:"numeric"}).format(new Date(year,month-1,1))}</option>;
-            })}
-          </select>
-        </label>}
-
-</>;
+ const blocked=disabled||consultandoDias;
+ return <>
+ <FilterDropdown className={styles.periodField} label={lang==="pt"?"Período":"Period"} icon={<FaCalendarAlt/>} value={modoPeriodo} disabled={blocked} onChange={value=>{setModoPeriodo(value);if(value==="month"&&!dias.some(d=>d.startsWith(periodo)))setPeriodo((dias[0]??mesAtual()).slice(0,7));}} options={([["month","Mês de referência","Reference month"],["week","Últimos 7 dias","Last 7 days"],["day","Diário","Daily"],["calendarWeek","Semanal","Weekly"],["3","Últimos 3 meses","Last 3 months"],["6","Últimos 6 meses","Last 6 months"],["12","Últimos 12 meses","Last 12 months"],["24","Últimos 24 meses","Last 24 months"],["annual","Anual","Annual"],["custom","Personalizado","Custom"]] as const).filter(([v])=>(v==="custom"||v==="day")||(dias.length>0&&(["month","annual","calendarWeek"].includes(v)||temMovimento(periodoRapido(v,ano))))).map(([value,pt,en])=>({value,label:lang==="pt"?pt:en}))}/>
+ {modoPeriodo==="annual"&&<FilterDropdown className={styles.periodField} label={lang==="pt"?"Ano":"Year"} icon={<FaCalendarAlt/>} value={String(ano)} disabled={blocked} onChange={value=>{const date=dias.find(d=>d.startsWith(value+"-"));if(date)setPeriodo(date.slice(0,7));}} options={anos.map(y=>({value:String(y),label:String(y)}))}/>}
+ {modoPeriodo==="calendarWeek"&&<FilterDropdown className={styles.periodField} label={lang==="pt"?"Semana":"Week"} icon={<FaCalendarWeek/>} value={semanaSelecionada} disabled={blocked} onChange={setSemanaSelecionada} options={semanas.map(d=>({value:d,label:d.split("-").reverse().join("/")+" – "+semanaFim(d).split("-").reverse().join("/")}))}/>}
+ {modoPeriodo==="custom"&&<div className={styles.dateRange}><label>{lang==="pt"?"Início":"Start"}<input type="text" inputMode="numeric" placeholder="DD/MM/AAAA" maxLength={10} className={styles.periodControl} value={datas.inicio} onChange={e=>setDatas({...datas,inicio:formatarDataDigitada(e.target.value)})} aria-invalid={Boolean(datas.inicio && !dataDigitadaParaIso(datas.inicio))}/></label><label>{lang==="pt"?"Fim":"End"}<input type="text" inputMode="numeric" placeholder="DD/MM/AAAA" maxLength={10} className={styles.periodControl} value={datas.fim} onChange={e=>setDatas({...datas,fim:formatarDataDigitada(e.target.value)})} aria-invalid={Boolean(datas.fim && !dataDigitadaParaIso(datas.fim))}/></label></div>}
+        
+ {modoPeriodo==="month"&&<FilterDropdown className={styles.periodField} label={t("reports.reference")} icon={<FaCalendarAlt/>} value={periodo} disabled={blocked||!dias.length} onChange={setPeriodo} options={[...new Set(dias.map(d=>d.slice(0,7)))].sort().reverse().map(value=>{const [year,month]=value.split("-").map(Number);return {value,label:new Intl.DateTimeFormat(lang==="pt"?"pt-BR":"en-US",{month:"long",year:"numeric"}).format(new Date(year,month-1,1))};})}/>}
+ </>;
 }
