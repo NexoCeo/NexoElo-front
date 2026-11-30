@@ -398,15 +398,24 @@
 
   .modalDownload {
     width: 42px;
+    min-width: 42px;
+    flex: 0 0 42px;
     padding: 0;
+    gap: 0;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
   }
 
-  .modalDownload {
-    font-size: 0;
+  .modalDownload .modalDownloadLabel {
+    display: none;
   }
 
   .modalDownload svg {
-    font-size: 15px;
+    display: block;
+    width: 15px;
+    height: 15px;
+    margin: 0;
   }
 
   .previewArea {
@@ -447,3 +456,7 @@ button.periodControl:hover{border-color:var(--reports-primary)}
 .monthPickerGrid button.selectedMonth{background:var(--reports-primary);color:var(--theme-on-primary);font-weight:750}
 .currentMonthButton{width:100%;margin-top:12px;padding:8px;border:1px solid var(--reports-border);border-radius:6px;background:transparent;color:var(--reports-primary);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 .monthPicker button:focus-visible{outline:2px solid var(--reports-primary);outline-offset:2px}
+
+/* Mantém o rótulo de download no desktop sem herdar o estilo do título. */
+.modalDownload .modalDownloadLabel{color:inherit;font:inherit;text-transform:none}
+.modalDownload svg{flex-shrink:0}
