@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { FaCalendarAlt, FaChartBar, FaChartLine, FaClock, FaHome, FaTimes, FaTools, FaWhatsapp, FaCreditCard, FaCog, FaChevronDown, FaChevronUp, FaUsers } from "react-icons/fa";
+import { FaCalendarAlt, FaChartBar, FaChartLine, FaClock, FaHome, FaTimes, FaTools, FaWhatsapp, FaCreditCard, FaCog, FaChevronDown, FaChevronUp, FaUsers, FaBullhorn } from "react-icons/fa";
 import styles from "./style.module.css";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -22,6 +22,7 @@ export default function Sidebar({ isMenuOpen, closeMenu }: SidebarProps) {
   const navRef = useRef<HTMLElement>(null);
   const location = useLocation();
   const [analyticsExpanded, setAnalyticsExpanded] = useState(false);
+  const [whatsappExpanded,setWhatsappExpanded]=useState(false);
   const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [relatoriosLiberados, setRelatoriosLiberados] = useState(false);
   const [analiseLiberada, setAnaliseLiberada] = useState(false);
@@ -48,6 +49,9 @@ export default function Sidebar({ isMenuOpen, closeMenu }: SidebarProps) {
   }, [usuario?.Papel, usuario?.Id]);
   const basePath = getRoleBasePath(usuario?.Papel);
   const analyticsPath = `${basePath}/analise-dados`;
+  const whatsappPath = `${analyticsPath}/whatsapp-business`;
+  const whatsappActive = location.pathname === whatsappPath || location.pathname.startsWith(`${whatsappPath}/`);
+  useEffect(()=>setWhatsappExpanded(whatsappActive),[location.pathname,whatsappActive]);
   const reportsPath = `${basePath}/relatorios`;
   const analyticsActive = [analyticsPath, reportsPath].some(path => location.pathname === path || location.pathname.startsWith(`${path}/`));
   const settingsPaths = [`${basePath}/funcionamento`, `${basePath}/pagamentos`];
@@ -132,7 +136,7 @@ export default function Sidebar({ isMenuOpen, closeMenu }: SidebarProps) {
           </li>
         )}
 
-        {canManageSharedSettings && (analiseLiberada || relatoriosLiberados) && (
+        {canManageSharedSettings && (analiseLiberada || relatoriosLiberados || whatsAppLiberado) && (
           <li className={styles.navItem}>
             <div className={styles.analyticsGroup}>
               <button type="button" className={`${styles.analyticsAnchor} ${analyticsActive ? styles.groupActive : ""}`} onClick={() => setAnalyticsExpanded(v => !v)} aria-expanded={analyticsExpanded} aria-controls="analytics-submenu">
@@ -149,10 +153,16 @@ export default function Sidebar({ isMenuOpen, closeMenu }: SidebarProps) {
                   <FaChartBar className={styles.navIcon} aria-hidden="true" />
                   <span>{t("nav.reports")}</span>
                 </NavLink>}
-                {whatsAppLiberado && <NavLink to={`${analyticsPath}/whatsapp-business`} end className={linkClassName} onClick={closeMenu}>
-                  <FaWhatsapp className={styles.navIcon} aria-hidden="true" />
-                  <span>WhatsApp Business</span>
-                </NavLink>}
+                {whatsAppLiberado && <div className={styles.analyticsGroup}>
+                  <button type="button" className={styles.analyticsAnchor} aria-expanded={whatsappExpanded} aria-controls="whatsapp-submenu" onClick={()=>setWhatsappExpanded(v=>!v)}>
+                    <FaWhatsapp className={styles.navIcon} aria-hidden="true"/><span>WhatsApp Business</span>
+                    <span className={styles.expandChevron} aria-hidden="true">{whatsappExpanded?<FaChevronDown size={14}/>:<FaChevronUp size={14}/>}</span>
+                  </button>
+                  {whatsappExpanded && <div id="whatsapp-submenu" className={styles.analyticsChildren} style={{marginLeft:10,minWidth:0}}>
+                    <NavLink to={whatsappPath} end className={linkClassName} onClick={closeMenu}><FaWhatsapp className={styles.navIcon} aria-hidden="true"/><span>{lang==="pt"?"Visão geral":"Overview"}</span></NavLink>
+                    <NavLink to={whatsappPath+"/automacoes-marketing"} end className={linkClassName} onClick={closeMenu}><FaBullhorn className={styles.navIcon} aria-hidden="true"/><span style={{whiteSpace:"normal",minWidth:0}}>{t("analytics.marketing")}</span></NavLink>
+                  </div>}
+                </div>}
               </div>}
             </div>
           </li>
