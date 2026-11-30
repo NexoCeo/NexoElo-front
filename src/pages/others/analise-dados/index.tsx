@@ -161,7 +161,6 @@ export default function AnaliseDados() {
   const [teamDetail, setTeamDetail] = useState<{ id:number; completedOnly:boolean } | null>(null);
   const [appointmentStatusDetail,setAppointmentStatusDetail]=useState<"scheduled"|"completed"|"cancelled"|null>(null);
   const [segmentDetail, setSegmentDetail] = useState<SegmentKey | null>(null);
-  const [recurrenceMonths, setRecurrenceMonths] = useState(6);
   const [recurrence, setRecurrence] = useState<{ recurring:number; fresh:number; inactive:number; total:number; recurringPercent:number; freshPercent:number; inactivePercent:number; clients?: Record<SegmentKey,SegmentClient[]> } | null>(null);
   const [recurrenceError, setRecurrenceError] = useState(false);
   useEffect(() => { if (recurrenceError) showNotification({type:"error",title:lang === "pt" ? "Recorrência indisponível" : "Recurrence unavailable",message:lang === "pt" ? "Não foi possível consultar a recorrência." : "Could not load recurrence."}); }, [recurrenceError, showNotification, lang]);
@@ -223,19 +222,10 @@ export default function AnaliseDados() {
   // O filtro do painel usa registros reais; o restante das análises existentes permanece preservado.
   const metricsHistory = useMemo(() => historico.filter(item => {
     const date = new Date(item.DataAgendamento);
-    if (activeTab === "customers") {
-      const end = new Date();
-      const start = new Date(end);
-      const day = start.getDate();
-      start.setDate(1);
-      start.setMonth(start.getMonth() - recurrenceMonths);
-      start.setDate(Math.min(day, new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate()));
-      return Number.isFinite(date.getTime()) && date >= start && date < end;
-    }
     return periodoValido && Number.isFinite(date.getTime()) &&
       dataLocal(date)>=range.inicio && dataLocal(date)<=range.fim &&
       (professionalFilter === "TODOS" || (String(item.ProfissionalId ?? "") === professionalFilter || item.Profissionais?.some(person => String(person.Id) === professionalFilter)));
-  }), [historico, range.inicio,range.fim,periodoValido, professionalFilter, activeTab, recurrenceMonths]);
+  }), [historico, range.inicio,range.fim,periodoValido, professionalFilter]);
   const concludedHistory = useMemo(() =>
     metricsHistory.filter(item => item.Status?.toUpperCase() === "CONCLUIDO"), [metricsHistory]);
   const recordedRevenue = concludedHistory.reduce((sum, item) => sum + (Number(item.ValorServico ?? item.Valor ?? 0) || 0), 0);
@@ -333,11 +323,14 @@ export default function AnaliseDados() {
     row.count++; row.value += amount(item); customers.set(item.ClienteId, row);
   }
   useEffect(() => {
-    if (activeTab !== "customers" || !permitido || !usuario?.Id) return;
+    if (activeTab !== "customers" || !permitido || !usuario?.Id || !periodoValido) { setRecurrence(null); setRecurrenceError(false); return; }
     let active = true;
     setRecurrence(null);
     setRecurrenceError(false);
-    api.get("/Agendamento/recorrencia-clientes", { params: { meses: recurrenceMonths } })
+    const start = new Date(range.inicio+"T00:00:00");
+    const end = new Date(range.fim+"T00:00:00");
+    end.setDate(end.getDate()+1);
+    api.get("/Agendamento/recorrencia-clientes", { params: { inicioPeriodo:start.toISOString(), fimPeriodo:end.toISOString(), ...(professionalFilter==="TODOS"?{}:{profissionalId:Number(professionalFilter)}) } })
       .then(({ data }) => {
         if (!active) return;
         const keys = ["recurring","fresh","inactive","total","recurringPercent","freshPercent","inactivePercent"] as const;
@@ -348,9 +341,9 @@ export default function AnaliseDados() {
         setRecurrence(result);
       }).catch(() => { if (active) setRecurrenceError(true); });
     return () => { active = false; };
-  }, [activeTab, permitido, usuario?.Id, recurrenceMonths]);
+  }, [activeTab, permitido, usuario?.Id, range.inicio, range.fim, periodoValido, professionalFilter]);
   const customerSegments = recurrence ?? { recurring:0, fresh:0, inactive:0, total:0, recurringPercent:0, freshPercent:0, inactivePercent:0 };
-  useEffect(() => { setSegmentDetail(null); }, [activeTab, recurrenceMonths, usuario?.Id]);
+  useEffect(() => { setSegmentDetail(null); }, [activeTab, periodFilter, professionalFilter, usuario?.Id]);
   const segmentRows = [
     { key:"recurring" as const, label: pt ? "Recorrentes" : "Returning", count: customerSegments.recurring, color: "#22c55e" },
     { key:"fresh" as const, label: pt ? "Novos" : "New", count: customerSegments.fresh, color: "#3b82f6" },
@@ -403,12 +396,8 @@ export default function AnaliseDados() {
       {tabs.map(tab => <button key={tab.id} type="button" aria-pressed={activeTab === tab.id} onClick={() => { navigate(`${metricsBase}/${tabPaths[tab.id]}`); }} style={{flex:"0 0 auto",whiteSpace:"nowrap",padding:"11px 18px",font:"inherit",fontWeight:activeTab === tab.id ? 700 : 500,cursor:"pointer",border:0,borderBottom:activeTab === tab.id ? "3px solid var(--analysis-primary)" : "3px solid transparent",borderRadius:"9px 9px 5px 5px",background:activeTab === tab.id ? "var(--theme-primary-soft)" : "transparent",color:activeTab === tab.id ? "var(--theme-primary-text)" : "var(--analysis-muted)"}}>{tab.label}</button>)}
     </nav>
     <header className={styles.dashboardFilters} aria-label="Filtros das métricas">
-      {activeTab === "customers" ?
-      <FilterDropdown className={styles.recurrenceField} internalLabel label={pt?"Período de recorrência":"Recurrence period"} icon={<FaCalendarAlt/>} value={String(recurrenceMonths)} options={[3,6,12,24].map(months=>({value:String(months),label:(pt?"Últimos":"Last")+" "+months+" "+(pt?"meses":"months")}))} onChange={value=>{const months=Number(value);if(months!==recurrenceMonths){setRecurrence(null);setRecurrenceError(false);setRecurrenceMonths(months);}}}/>
-      : <>
       <div className={styles.sharedPeriodFilters}><PeriodFilter filter={filter}/></div>
       <FilterDropdown className={styles.professionalField} label="Profissional" icon={<FaUsers/>} value={professionalFilter} options={[{value:"TODOS",label:"Todos os profissionais"}, ...profissionais.map(item=>({value:String(item.Id),label:formatPersonName(item.Nome)||item.Email}))]} onChange={setProfessionalFilter}/>
-      </>}
     </header>
     {activeTab === "finance" && <>
       <section className={styles.dashboardMetrics}>
@@ -435,9 +424,9 @@ export default function AnaliseDados() {
     {activeTab === "customers" && <>
       <section className={styles.dashboardMetrics}>{metric(pt ? "Clientes atendidos" : "Customers served", distinctCustomers, <FaUsers />)}{metric(pt ? "Clientes recorrentes" : "Returning customers", recurrence ? recurrence.recurring : "—")}{metric(pt ? "Atendimentos concluídos" : "Completed appointments", concludedHistory.length)}{metric(pt ? "Valor por cliente" : "Value per customer", dashboardMoney(distinctCustomers ? recordedRevenue / distinctCustomers : 0))}</section>
       <div className={styles.customerLayout}>
-      <StatusDonut title={pt?"Perfil dos clientes":"Customer profile"} icon={<FaUsers aria-hidden="true"/>} rows={segmentRows.map((row,index)=>({...row,percent:[customerSegments.recurringPercent,customerSegments.freshPercent,customerSegments.inactivePercent][index]}))} total={customerSegments.total} centerLabel={pt?"Clientes":"Customers"} pt={pt} available={Boolean(recurrence)} busy={!recurrence&&!recurrenceError} onSelect={recurrence?.clients?setSegmentDetail:undefined}/>
+      <StatusDonut title={pt?"Perfil dos clientes":"Customer profile"} icon={<FaUsers aria-hidden="true"/>} rows={segmentRows.map((row,index)=>({...row,percent:[customerSegments.recurringPercent,customerSegments.freshPercent,customerSegments.inactivePercent][index]}))} total={customerSegments.total} centerLabel={pt?"Clientes":"Customers"} pt={pt} available={Boolean(recurrence)} busy={periodoValido&&!recurrence&&!recurrenceError} onSelect={recurrence?.clients?setSegmentDetail:undefined}/>
       {selectedSegment && recurrence?.clients && createPortal(<Modal open={true} title={selectedSegment.label} onClose={()=>setSegmentDetail(null)}>
-        <p style={{color:"var(--theme-text-muted)"}}>{selectedSegment.count} {pt?"clientes":"customers"} · {pt?"Últimos":"Last"} {recurrenceMonths} {pt?"meses":"months"}</p>
+        <p style={{color:"var(--theme-text-muted)"}}>{selectedSegment.count} {pt?"clientes":"customers"} · {rangeLabel}</p>
         <div style={{display:"grid",gap:10}}>
           {recurrence.clients[selectedSegment.key].map(client=><article key={client.clienteId} style={{border:"1px solid var(--theme-bottom)",borderRadius:10,padding:12,display:"grid",gap:5,overflowWrap:"anywhere"}}>
             <strong>{formatPersonName(client.nome) || "#"+client.clienteId}</strong>
