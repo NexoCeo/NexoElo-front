@@ -536,3 +536,7 @@
 .sharedPeriodFilters{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;min-width:0;flex:1 1 360px;max-width:100%}
 .sharedPeriodFilters>*{flex:1 1 160px;min-width:0}
 @media(max-width:760px){.sharedPeriodFilters{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.sharedPeriodFilters>*:only-child{grid-column:1/-1}}
+
+.overviewMetrics .dashboardMetric:nth-child(5) .dashboardIcon{background:rgba(0,175,109,.17);color:#38d59d}
+.overviewMetrics .dashboardMetric:nth-child(6) .dashboardIcon{background:rgba(244,63,94,.15);color:#fb7185}
+@media(min-width:1101px){.overviewMetrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
