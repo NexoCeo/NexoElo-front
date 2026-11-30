@@ -23,6 +23,7 @@ import Funcionamento from "@/pages/others/funcionamento";
 import Relatorios from "@/pages/others/relatorios";
 import AnaliseDados from "@/pages/others/analise-dados";
 import WhatsAppBusiness from "@/pages/others/whatsapp-business";
+import MarketingAutomations from "@/pages/others/whatsapp-business/marketing";
 import MinhaAssinatura from "@/pages/others/assinatura";
 import ConfiguracaoPagamentos from "@/pages/others/pagamentos";
 import AssinaturaGate from "@/components/assinatura-gate";
@@ -157,7 +158,10 @@ export default function SharedRoleRoutes({
       )}
 
       {!requireApprovedProfessional && (
-        <Route path="analise-dados/whatsapp-business" element={<ProtectedRoute><AssinaturaGate whatsappOnly><WhatsAppBusiness /></AssinaturaGate></ProtectedRoute>} />
+        <>
+          <Route path="analise-dados/whatsapp-business" element={<ProtectedRoute><AssinaturaGate whatsappOnly><WhatsAppBusiness /></AssinaturaGate></ProtectedRoute>} />
+          <Route path="analise-dados/whatsapp-business/automacoes-marketing" element={<ProtectedRoute><AssinaturaGate whatsappOnly><MarketingAutomations /></AssinaturaGate></ProtectedRoute>} />
+        </>
       )}
 
       <Route
