@@ -80,13 +80,16 @@ function LatestAppointmentCards({items,pt,resetKey}:{items:{id:number|string;nam
   })}</div>;
 }
 
-function ServiceRanking({rows,total,pt}:{rows:{name:string;count:number}[];total:number;pt:boolean}) {
+function ServiceRanking({rows,total,pt,financial=false}:{rows:{name:string;count:number;value?:number}[];total:number;pt:boolean;financial?:boolean}) {
+  const money=new Intl.NumberFormat(pt?"pt-BR":"en-US",{style:"currency",currency:"BRL"});
   return <div className={styles.serviceRanking}>{rows.map((item,index)=>{
-    const percent=total?item.count/total:0;
+    const value=financial?(item.value??0):item.count;
+    const percent=total>0?value/total:0;
+    const percentage=Math.max(0,Math.min(100,percent*100));
     return <div className={styles.serviceRankingItem} key={index}>
-      <div className={styles.serviceRankingHeading}><span>{String(index+1).padStart(2,"0")}</span><strong>{item.name}</strong><b>{item.count}</b></div>
-      <div className={styles.popularTrack} role="progressbar" aria-label={item.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent*100)}><span style={{width:`${percent*100}%`}}/></div>
-      <small>{new Intl.NumberFormat(pt?"pt-BR":"en-US",{style:"percent",maximumFractionDigits:1}).format(percent)} {pt?"dos serviços contabilizados":"of recorded services"}</small>
+      <div className={styles.serviceRankingHeading}><span>{String(index+1).padStart(2,"0")}</span><strong>{item.name}</strong><b>{financial?money.format(value):value}</b></div>
+      <div className={styles.popularTrack} style={financial?{background:"rgba(16,185,129,.14)"}:undefined} role="progressbar" aria-label={item.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percentage)}><span style={{width:`${percentage}%`,...(financial?{background:"#10b981"}:{})}}/></div>
+      <small>{new Intl.NumberFormat(pt?"pt-BR":"en-US",{style:"percent",maximumFractionDigits:1}).format(percent)} {financial?(pt?"do valor concluído":"of completed value"):(pt?"dos serviços contabilizados":"of recorded services")}</small>
     </div>;
   })}</div>;
 }
@@ -275,6 +278,18 @@ export default function AnaliseDados() {
     }
     return [...map.values()].sort((a,b)=>b.count-a.count);
   },[concludedHistory]);
+  const financialServices = useMemo(() => {
+    const map = new Map<string,{name:string;count:number;value:number}>();
+    for (const item of concludedHistory) {
+      const name=item.ServicoNome || (pt?"Serviço":"Service");
+      const key=String(item.ServicoId)+":"+name;
+      const old=map.get(key);
+      map.set(key,{name,count:(old?.count??0)+1,value:(old?.value??0)+(Number(item.ValorServico??item.Valor??0)||0)});
+    }
+    return [...map.values()].sort((a,b)=>b.value-a.value);
+  },[concludedHistory,pt]);
+  const [showFinancialServices,setShowFinancialServices]=useState(false);
+  useEffect(()=>setShowFinancialServices(false),[activeTab,periodFilter,professionalFilter]);
   const latestBookings = useMemo(() => [...metricsHistory]
     .sort((a,b)=>new Date(b.DataAgendamento).getTime()-new Date(a.DataAgendamento).getTime())
     .slice(0,4),[metricsHistory]);
@@ -460,6 +475,13 @@ export default function AnaliseDados() {
         </section>
         <section className={styles.dashboardPanel}><h2><FaDollarSign />{pt ? "Situação dos pagamentos" : "Payment status"}</h2><div className={styles.popularList}>{[...new Set(concludedHistory.map(item => item.StatusPagamento || (pt ? "Não informado" : "Unknown")))].map(status => <div className={styles.detailService} key={status}><span>{status}</span><strong>{concludedHistory.filter(item => (item.StatusPagamento || (pt ? "Não informado" : "Unknown")) === status).length}</strong></div>)}</div><p className={styles.note}>{pt ? "Valores de serviços registrados não equivalem a pagamentos confirmados." : "Recorded service values are not confirmed payments."}</p></section>
       </div>
+      <section className={styles.dashboardPanel}>
+        <div className={styles.revenueTitle}><h2><FaDollarSign aria-hidden="true"/>{pt?"Valor concluído por serviço":"Completed value by service"}</h2><strong>{dashboardMoney(recordedRevenue)}</strong></div>
+        <ServiceRanking rows={financialServices.slice(0,4)} total={recordedRevenue} pt={pt} financial/>
+        {financialServices.length>0&&<button type="button" className={styles.serviceRankingMore} style={{color:"#10b981"}} onClick={()=>setShowFinancialServices(true)}>{pt?"Ver todos os serviços":"View all services"}<FaChevronRight aria-hidden="true"/></button>}
+        {!financialServices.length&&<p className={styles.dashboardEmpty}>{pt?"Nenhum serviço concluído no período.":"No completed services in the period."}</p>}
+        {showFinancialServices&&createPortal(<Modal open={true} title={pt?"Valor concluído por serviço":"Completed value by service"} onClose={()=>setShowFinancialServices(false)}><ServiceRanking rows={financialServices} total={recordedRevenue} pt={pt} financial/></Modal>,document.body)}
+      </section>
     </>}
     {activeTab === "customers" && <>
       <section className={styles.dashboardMetrics}>{metric(pt ? "Clientes atendidos" : "Customers served", distinctCustomers, <FaUsers />)}{metric(pt ? "Clientes recorrentes" : "Returning customers", recurrence ? recurrence.recurring : "—")}{metric(pt ? "Atendimentos concluídos" : "Completed appointments", concludedHistory.length)}{metric(pt ? "Valor por cliente" : "Value per customer", dashboardMoney(distinctCustomers ? recordedRevenue / distinctCustomers : 0))}</section>
