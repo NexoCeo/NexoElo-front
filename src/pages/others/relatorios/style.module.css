@@ -477,3 +477,10 @@ button.periodControl:hover{border-color:var(--reports-primary)}
 /* Evita ampliação automática do texto dos selects nativos no mobile. */
 .periodField > select.periodControl,.dateRange label > input.periodControl{font-size:12px;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .periodField > button.periodControl > span{font-size:12px}
+
+/* Shared select typography and chevron alignment. */
+.periodField > select.periodControl,.reportFilters select.periodControl{
+ appearance:none;-webkit-appearance:none;display:block;font-size:11px;font-weight:700;line-height:normal;
+ padding:0 28px 0 10px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:12px 12px;text-overflow:ellipsis;white-space:nowrap;
+}
+.periodControl option{font-size:11px}
