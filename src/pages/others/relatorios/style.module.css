@@ -460,3 +460,11 @@ button.periodControl:hover{border-color:var(--reports-primary)}
 /* Mantém o rótulo de download no desktop sem herdar o estilo do título. */
 .modalDownload .modalDownloadLabel{color:inherit;font:inherit;text-transform:none}
 .modalDownload svg{flex-shrink:0}
+
+/* Filtros compartilhados pelo catálogo de relatórios. */
+.reportFilters{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;width:100%;min-width:0}
+.reportFilters .periodField{flex:1 1 200px;min-width:0;max-width:100%}
+.reportFilters select.periodControl,.reportFilters input.periodControl{width:100%;min-width:0;color:var(--reports-text);font:inherit;padding:0 12px}
+.dateRange{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:2 1 360px;min-width:0}
+.dateRange label{display:grid;gap:7px;min-width:0;font-size:13px;font-weight:700}
+@media(max-width:760px){.reportFilters{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.reportFilters .periodField{width:100%;max-width:100%}.dateRange{width:100%}}
