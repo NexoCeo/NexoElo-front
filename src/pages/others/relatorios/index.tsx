@@ -1,3 +1,4 @@
+import FilterDropdown from "@/components/filter-dropdown";
 import PeriodFilter,{usePeriodFilter} from "@/components/period-filter";
 import {
   Suspense,
@@ -215,7 +216,7 @@ export default function Relatorios() {
       <section className={styles.pageHeader}>
         <div className={styles.reportFilters}>
           <PeriodFilter filter={filter} disabled={Boolean(loadingAction)}/>
-        <label className={styles.periodField}>{lang==="pt"?"Categoria":"Category"}<select className={styles.periodControl} value={categoria} onChange={e=>setCategoria(e.target.value)}>{[["all","Todas","All"],["financeiro","Financeiro","Financial"],["servicos","Clientes e serviços","Customers and services"],["agenda","Operacional e gerencial","Operations and management"]].map(([v,pt,en])=><option value={v} key={v}>{lang==="pt"?pt:en}</option>)}</select></label>
+        <FilterDropdown className={styles.periodField} label={lang==="pt"?"Categoria":"Category"} icon={<FaChartBar/>} value={categoria} onChange={setCategoria} options={[[ "all","Todas","All"],["financeiro","Financeiro","Financial"],["servicos","Clientes e serviços","Customers and services"],["agenda","Operacional e gerencial","Operations and management"]].map(([value,pt,en])=>({value,label:lang==="pt"?pt:en}))}/>
         </div>
       </section>
 
