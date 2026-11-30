@@ -91,6 +91,24 @@ function ServiceRanking({rows,total,pt}:{rows:{name:string;count:number}[];total
   })}</div>;
 }
 
+function StatusAppointmentsDetail({items,title,pt,onClose}:{items:Agendamento[];title:string;pt:boolean;onClose:()=>void}) {
+  const [service,setService]=useState<number|null>(null);
+  const groups=new Map<number,{id:number;name:string;items:Agendamento[];total:number}>();
+  const amount=(item:Agendamento)=>Number(item.ValorServico??item.Valor??0)||0;
+  const money=(value:number)=>new Intl.NumberFormat(pt?"pt-BR":"en-US",{style:"currency",currency:"BRL"}).format(value);
+  for(const item of items){const group=groups.get(item.ServicoId)??{id:item.ServicoId,name:item.ServicoNome,items:[],total:0};group.items.push(item);group.total+=amount(item);groups.set(item.ServicoId,group);}
+  const rows=[...groups.values()].sort((a,b)=>b.items.length-a.items.length);
+  const selected=service===null?undefined:groups.get(service);
+  return <Modal open={true} title={selected?.name??title} onClose={onClose}>
+    <div className={styles.detailTotals}>
+      <div><span>{pt?"Serviços diferentes":"Different services"}</span><strong>{selected?1:rows.length}</strong></div>
+      <div><span>{pt?"Total de agendamentos":"Total appointments"}</span><strong>{selected?selected.items.length:items.length}</strong></div>
+      <div><span>{pt?"Valor dos agendamentos":"Appointment value"}</span><strong>{money(selected?selected.total:items.reduce((sum,item)=>sum+amount(item),0))}</strong></div>
+    </div>
+    {selected?<><button type="button" className={styles.detailService} onClick={()=>setService(null)}>{pt?"Voltar aos serviços":"Back to services"}</button><div className={styles.detailList}>{selected.items.map(item=><div key={item.Id} className={styles.detailService}><span><strong>{formatPersonName(item.ClienteNome)||"Cliente #"+item.ClienteId}</strong><small>{new Intl.DateTimeFormat(pt?"pt-BR":"en-GB",{dateStyle:"short",timeStyle:"short"}).format(new Date(item.DataAgendamento))}</small></span><strong>{money(amount(item))}</strong></div>)}</div></>:<><p className={styles.detailHint}>{pt?"Selecione um serviço para consultar os clientes, horários e valores.":"Select a service to view customers, times and values."}</p><div className={styles.detailList}>{rows.map(row=><button type="button" key={row.id} className={styles.detailService} onClick={()=>setService(row.id)}><span><strong>{row.name||"—"}</strong><small>{row.items.length} {pt?"agendamentos":"appointments"}</small></span><strong>{money(row.total)}</strong><FaChevronRight aria-hidden="true"/></button>)}</div></>}
+  </Modal>;
+}
+
 function StatusDonut<K extends string>({title,icon,rows,total,centerLabel,pt,available=true,busy=false,onSelect}:{title:string;icon:ReactNode;rows:{key:K;label:string;count:number;color:string;percent?:number}[];total:number;centerLabel:string;pt:boolean;available?:boolean;busy?:boolean;onSelect?:(key:K)=>void}) {
   let offset=0;
   const segments=rows.map(row=>{const start=offset;offset+=total?100*row.count/total:0;return {...row,start,end:offset};});
@@ -109,7 +127,7 @@ function StatusDonut<K extends string>({title,icon,rows,total,centerLabel,pt,ava
           </div>
         </div>
         <div style={{display:"grid",gap:12,minWidth:0}}>
-          {rows.map(row=><div key={row.key} role={onSelect?"button":undefined} tabIndex={onSelect?0:undefined} onClick={()=>onSelect?.(row.key)} onKeyDown={event=>{if(onSelect&&(event.key==="Enter"||event.key===" ")){event.preventDefault();onSelect(row.key);}}} style={{display:"grid",gridTemplateColumns:"10px minmax(0,1fr) auto",alignItems:"center",gap:7,fontSize:"clamp(10px, 2.9vw, 13px)",cursor:onSelect?"pointer":"default"}}>
+          {rows.map(row=><div key={row.key} role={onSelect&&row.count>0?"button":undefined} tabIndex={onSelect&&row.count>0?0:undefined} onClick={()=>{if(row.count>0)onSelect?.(row.key);}} onKeyDown={event=>{if(onSelect&&row.count>0&&(event.key==="Enter"||event.key===" ")){event.preventDefault();onSelect(row.key);}}} style={{display:"grid",gridTemplateColumns:"10px minmax(0,1fr) auto",alignItems:"center",gap:7,fontSize:"clamp(10px, 2.9vw, 13px)",cursor:onSelect&&row.count>0?"pointer":"default"}}>
             <span aria-hidden="true" style={{width:10,height:10,borderRadius:"50%",background:row.color}}/>
             <span style={{overflowWrap:"anywhere"}}>{row.label}</span>
             <strong style={{textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{available?row.count:"—"}<small style={{display:"block",color:"var(--analysis-muted)",fontWeight:400}}>{available?(row.percent??(total?100*row.count/total:0)).toLocaleString(pt?"pt-BR":"en-US",{maximumFractionDigits:1})+"%":"—"}</small></strong>
@@ -136,6 +154,7 @@ export default function AnaliseDados() {
   const [showAllServices,setShowAllServices]=useState(false);
   const [insightDetail, setInsightDetail] = useState(false);
   const [teamDetail, setTeamDetail] = useState<{ id:number; completedOnly:boolean } | null>(null);
+  const [appointmentStatusDetail,setAppointmentStatusDetail]=useState<"scheduled"|"completed"|"cancelled"|null>(null);
   const [segmentDetail, setSegmentDetail] = useState<SegmentKey | null>(null);
   const [recurrenceMonths, setRecurrenceMonths] = useState(6);
   const [recurrence, setRecurrence] = useState<{ recurring:number; fresh:number; inactive:number; total:number; recurringPercent:number; freshPercent:number; inactivePercent:number; clients?: Record<SegmentKey,SegmentClient[]> } | null>(null);
@@ -352,6 +371,8 @@ export default function AnaliseDados() {
   const amount = (item: Agendamento) => Number(item.ValorServico ?? item.Valor ?? 0) || 0;
   const scheduled = metricsHistory.filter(item => item.Status?.toUpperCase() === "AGENDADO");
   const cancelled = metricsHistory.filter(item => item.Status?.toUpperCase() === "CANCELADO");
+  const statusItems=appointmentStatusDetail==="scheduled"?scheduled:appointmentStatusDetail==="completed"?concludedHistory:appointmentStatusDetail==="cancelled"?cancelled:[];
+  useEffect(()=>setAppointmentStatusDetail(null),[activeTab,periodFilter,professionalFilter]);
   // Insights are deterministic and use the same filtered records as the overview.
   const insightBookings = [...new Map(metricsHistory.map(item => [item.Id,item])).values()];
   const insightCancelled = insightBookings.filter(item => item.Status?.trim().toUpperCase() === "CANCELADO");
@@ -562,7 +583,8 @@ export default function AnaliseDados() {
        {metric(pt ? "Taxa de conclusão" : "Completion rate", new Intl.NumberFormat(pt ? "pt-BR" : "en-US",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(metricsHistory.length ? concludedHistory.length / metricsHistory.length : 0), <FaCheckCircle />)}
        {metric(pt ? "Taxa de cancelamento" : "Cancellation rate", new Intl.NumberFormat(pt ? "pt-BR" : "en-US",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(metricsHistory.length ? cancelled.length / metricsHistory.length : 0), <FaRegCalendarTimes />)}
     </section>
-    <StatusDonut title={pt?"Status dos agendamentos":"Appointment status"} icon={<FaCalendarAlt aria-hidden="true"/>} rows={[{key:"scheduled",label:pt?"Agendados":"Scheduled",count:metricsHistory.filter(item=>item.Status?.toUpperCase()==="AGENDADO").length,color:"#3b82f6"},{key:"completed",label:pt?"Concluídos":"Completed",count:concludedHistory.length,color:"#22c55e"},{key:"cancelled",label:pt?"Cancelados":"Cancelled",count:cancelled.length,color:"#fb7185"}]} total={occupied.length+cancelled.length} centerLabel={pt?"Agendamentos":"Appointments"} pt={pt}/>
+    <StatusDonut<"scheduled"|"completed"|"cancelled"> title={pt?"Status dos agendamentos":"Appointment status"} icon={<FaCalendarAlt aria-hidden="true"/>} rows={[{key:"scheduled",label:pt?"Agendados":"Scheduled",count:metricsHistory.filter(item=>item.Status?.toUpperCase()==="AGENDADO").length,color:"#3b82f6"},{key:"completed",label:pt?"Concluídos":"Completed",count:concludedHistory.length,color:"#22c55e"},{key:"cancelled",label:pt?"Cancelados":"Cancelled",count:cancelled.length,color:"#fb7185"}]} total={occupied.length+cancelled.length} centerLabel={pt?"Agendamentos":"Appointments"} pt={pt} onSelect={key=>{if((key==="scheduled"?scheduled:key==="completed"?concludedHistory:cancelled).length)setAppointmentStatusDetail(key);}}/>
+    {appointmentStatusDetail&&statusItems.length>0&&createPortal(<StatusAppointmentsDetail items={statusItems} title={appointmentStatusDetail==="scheduled"?(pt?"Agendados":"Scheduled"):appointmentStatusDetail==="completed"?(pt?"Concluídos":"Completed"):(pt?"Cancelados":"Cancelled")} pt={pt} onClose={()=>setAppointmentStatusDetail(null)}/>,document.body)}
 
     <div className={styles.dashboardCharts} ref={interactiveChartsRef}>
       <section className={styles.dashboardPanel}>
