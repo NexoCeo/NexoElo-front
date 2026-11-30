@@ -60,6 +60,26 @@ function MetricsLineChart({label,points,resetKey,showAllLabels=false}:{label:str
   </div>;
 }
 
+function LatestAppointmentCards({items,pt,resetKey}:{items:{id:number|string;name:string;date:string;service:string;value:string;status:string;statusKey:string}[];pt:boolean;resetKey:string}) {
+  const [expanded,setExpanded]=useState<number|string|null>(null);
+  useEffect(()=>setExpanded(null),[resetKey]);
+  return <div className={styles.latestCards}>{items.map(item=>{
+    const open=expanded===item.id;
+    const color=item.statusKey==="CONCLUIDO"?"#38d59d":item.statusKey==="CANCELADO"?"#fb7185":"#439eff";
+    return <article key={item.id} className={styles.latestCard}>
+      <button type="button" className={styles.latestCardToggle} aria-expanded={open} onClick={()=>setExpanded(current=>current===item.id?null:item.id)}>
+        <span className={styles.latestCardIdentity}><strong>{item.name}</strong><time>{item.date}</time></span>
+        <span className={styles.latestCardState}><span style={{color}}>{item.status}</span><FaChevronDown aria-hidden="true" style={{transform:open?"rotate(180deg)":undefined}}/></span>
+      </button>
+      {open&&<div className={styles.latestCardDetails}>
+        <span>{pt?"Serviço":"Service"}</span>
+        <strong>{item.service||"—"}</strong>
+        <div><span>{pt?"Valor do serviço":"Service value"}</span><strong>{item.value}</strong></div>
+      </div>}
+    </article>;
+  })}</div>;
+}
+
 function ServiceRanking({rows,total,pt}:{rows:{name:string;count:number}[];total:number;pt:boolean}) {
   return <div className={styles.serviceRanking}>{rows.map((item,index)=>{
     const percent=total?item.count/total:0;
@@ -593,13 +613,7 @@ export default function AnaliseDados() {
       <section className={styles.dashboardPanel}>
         <div className={styles.latestTitle}><h2><FaCalendarAlt aria-hidden="true"/> Últimos agendamentos</h2></div>
         <div className={styles.latestList}>
-          {latestBookings.map(item=><div className={`${styles.latestRow} ${item.Status?.toUpperCase() === "CONCLUIDO" ? styles.latestCompleted : item.Status?.toUpperCase() === "CANCELADO" ? styles.latestCancelled : styles.latestOther}`} key={item.Id}>
-            <time>{new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(item.DataAgendamento))}</time>
-            <strong>{formatPersonName(item.ClienteNome) || `Cliente #${item.ClienteId}`}</strong>
-            <span>{item.ServicoNome}</span>
-            <em>{dashboardMoney(Number(item.ValorServico ?? item.Valor ?? 0) || 0)}</em>
-            <small>{nomeStatus(item.Status)}</small>
-          </div>)}
+          <LatestAppointmentCards items={latestBookings.map(item=>({id:item.Id,name:formatPersonName(item.ClienteNome)||`Cliente #${item.ClienteId}`,date:new Intl.DateTimeFormat(pt?"pt-BR":"en-GB",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(item.DataAgendamento)).replace(","," ·"),service:item.ServicoNome,value:dashboardMoney(Number(item.ValorServico??item.Valor??0)||0),status:nomeStatus(item.Status),statusKey:item.Status?.toUpperCase()??""}))} pt={pt} resetKey={periodFilter+":"+professionalFilter}/>
           {!latestBookings.length && <p className={styles.dashboardEmpty}>Nenhum agendamento no período.</p>}
         </div>
       </section>
