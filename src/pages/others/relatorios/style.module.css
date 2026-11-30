@@ -471,5 +471,9 @@ button.periodControl:hover{border-color:var(--reports-primary)}
 
 /* Tipografia única dos filtros compartilhados, usando o mês de referência como padrão. */
 .periodField,.dateRange label{font-size:13px;font-weight:700}
-.periodField > .periodControl,.dateRange label > .periodControl,.reportFilters select.periodControl,.reportFilters input.periodControl{box-sizing:border-box;width:100%;min-width:0;font-family:inherit;font-size:13px;font-weight:700;line-height:1.4;color:var(--reports-text)}
-.periodControl option{font-family:inherit;font-size:13px;font-weight:700;color:var(--reports-text);background:var(--reports-panel)}
+.periodField > .periodControl,.dateRange label > .periodControl,.reportFilters select.periodControl,.reportFilters input.periodControl{box-sizing:border-box;width:100%;min-width:0;font-family:inherit;font-size:12px;font-weight:700;line-height:1.4;color:var(--reports-text)}
+.periodControl option{font-family:inherit;font-size:12px;font-weight:700;color:var(--reports-text);background:var(--reports-panel)}
+
+/* Evita ampliação automática do texto dos selects nativos no mobile. */
+.periodField > select.periodControl,.dateRange label > input.periodControl{font-size:12px;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.periodField > button.periodControl > span{font-size:12px}
