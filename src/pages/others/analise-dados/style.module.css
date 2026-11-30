@@ -561,5 +561,7 @@
 
 .dashboardFilters .filterInput{align-items:center;box-sizing:border-box;padding-right:3px;font-size:11px}
 .dashboardFilters .filterValue{font-size:11px;line-height:1.3}
-.dashboardFilters .filterInput>svg:last-child{align-self:center;flex:0 0 12px;width:12px;height:12px;margin-left:3px}
+.dashboardFilters .filterInput>svg:last-child{position:absolute;top:50%;right:12px;transform:translateY(-50%);width:12px;height:12px;margin:0;pointer-events:none}
+.dashboardFilters .filterInput[aria-expanded="true"]>svg:last-child{transform:translateY(-50%) rotate(180deg)}
+.dashboardFilters .filterInput{padding-right:20px}
 .dashboardFilters .filterOptions button{font-size:11px}
