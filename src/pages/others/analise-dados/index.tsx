@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import PeriodFilter,{usePeriodFilter,dataLocal} from "@/components/period-filter";
 import { useLocation, useNavigate } from "react-router-dom";
 import api from "@/services/api";
