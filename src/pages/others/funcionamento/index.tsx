@@ -42,12 +42,6 @@ const DIAS: Array<{ key: DiaFuncionamentoKey; label: string; short: string }> = 
   { key: "Sabado", label: "Sabado", short: "Sab" },
 ];
 
-  "Segunda",
-  "Terca",
-  "Quarta",
-  "Quinta",
-  "Sexta",
-]);
 
 type ApiError =
   | string
