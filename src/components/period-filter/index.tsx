@@ -1,5 +1,4 @@
 import {useState,useMemo,useEffect,useRef} from "react";
-import {FaCalendarAlt,FaChevronLeft,FaChevronRight} from "react-icons/fa";
 import {useLanguage} from "@/context/LanguageContext";
 import {useUser} from "@/context/UserContext";
 import {useNotification} from "@/context/NotificationContext";
@@ -35,7 +34,7 @@ function mesAtual() {
 
 export {dataLocal};
 export function usePeriodFilter(historyDays?:string[], historyLoading=false) {
-  const {t,lang}=useLanguage();
+  const {t}=useLanguage();
   const {usuario}=useUser();
   const {showNotification}=useNotification();
   const [periodo, setPeriodo] = useState(mesAtual);
@@ -44,12 +43,6 @@ export function usePeriodFilter(historyDays?:string[], historyLoading=false) {
   const [consultandoDias,setConsultandoDias]=useState(true);
   const anos = useMemo(()=>[...new Set(dias.map(d=>Number(d.slice(0,4))))], [dias]);
   const [datas,setDatas]=useState<PeriodoRelatorio>(()=>{const hoje=dataLocal(new Date()).split("-").reverse().join("/");return {inicio:hoje,fim:hoje};});
-  const [pickerAberto, setPickerAberto] = useState(false);
-  const [anoVisivel, setAnoVisivel] = useState(() => new Date().getFullYear());
-  const pickerRef = useRef<HTMLDivElement>(null);
-  const meses = useMemo(() => Array.from({ length: 12 }, (_, index) =>
-    new Intl.DateTimeFormat(lang === "pt" ? "pt-BR" : "en-US", { month: "short" }).format(new Date(2024, index, 1))
-  ), [lang]);
   const [ano, mes] = useMemo(
     () => periodo.split("-").map((value) => Number(value)),
     [periodo],
@@ -71,76 +64,35 @@ export function usePeriodFilter(historyDays?:string[], historyLoading=false) {
       setDias(values);
       if(initializedUser.current===usuario?.Id && initializedUser.current!==undefined)return;
       initializedUser.current=usuario?.Id;
-      if(values.length){setPeriodo(values[0].slice(0,7));setAnoVisivel(Number(values[0].slice(0,4)));setDatas({inicio:values[0].split("-").reverse().join("/"),fim:values[0].split("-").reverse().join("/")});const date=new Date(values[0]+"T12:00:00");date.setDate(date.getDate()-(date.getDay()+6)%7);setSemanaSelecionada(dataLocal(date));}
+      if(values.length){setPeriodo(values[0].slice(0,7));setDatas({inicio:values[0].split("-").reverse().join("/"),fim:values[0].split("-").reverse().join("/")});const date=new Date(values[0]+"T12:00:00");date.setDate(date.getDate()-(date.getDay()+6)%7);setSemanaSelecionada(dataLocal(date));}
       setModoPeriodo(values.length?"month":"custom");
     }).catch(()=>{if(!controller.signal.aborted)showNotification({type:"error",title:t("reports.failed"),message:t("reports.error")});}).finally(()=>{if(!controller.signal.aborted)setConsultandoDias(false);});
     return ()=>controller.abort();
   },[usuario?.Id,anoSelecionado,historyDays,historyLoading]);
   const periodoValido = !consultandoDias && (intervalo ? (modoPeriodo==="custom" || modoPeriodo==="day" || temMovimento(intervalo)) && Boolean(intervalo.inicio && intervalo.fim && intervalo.inicio<=intervalo.fim && (Date.parse(intervalo.fim)-Date.parse(intervalo.inicio))/86400000<=731) : dias.some(d=>d.startsWith(periodo)));
-  useEffect(() => {
-    if (!pickerAberto) return;
-    const fechar = (event: PointerEvent) => {
-      if (event.target instanceof Node && !pickerRef.current?.contains(event.target)) setPickerAberto(false);
-    };
-    const escapar = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPickerAberto(false);
-    };
-    document.addEventListener("pointerdown", fechar);
-    document.addEventListener("keydown", escapar);
-    return () => {
-      document.removeEventListener("pointerdown", fechar);
-      document.removeEventListener("keydown", escapar);
-    };
-  }, [pickerAberto]);
-
   const range=intervalo??{inicio:periodo+"-01",fim:dataLocal(new Date(ano,mes,0))};
-  return {periodo,setPeriodo,modoPeriodo,setModoPeriodo,dias,consultandoDias,anos,datas,setDatas,pickerAberto,setPickerAberto,anoVisivel,setAnoVisivel,pickerRef,meses,ano,mes,semanas,semanaSelecionada,setSemanaSelecionada,semanaFim,intervalo,temMovimento,periodoValido,range};
+  return {periodo,setPeriodo,modoPeriodo,setModoPeriodo,dias,consultandoDias,anos,datas,setDatas,ano,mes,semanas,semanaSelecionada,setSemanaSelecionada,semanaFim,intervalo,temMovimento,periodoValido,range};
 }
 export default function PeriodFilter({filter,disabled=false}:{filter:ReturnType<typeof usePeriodFilter>;disabled?:boolean}) {
  const {t,lang}=useLanguage();
- const {periodo,setPeriodo,modoPeriodo,setModoPeriodo,dias,consultandoDias,anos,datas,setDatas,pickerAberto,setPickerAberto,anoVisivel,setAnoVisivel,pickerRef,meses,ano,mes,semanas,semanaSelecionada,setSemanaSelecionada,semanaFim,temMovimento}=filter;
+ const {periodo,setPeriodo,modoPeriodo,setModoPeriodo,dias,consultandoDias,anos,datas,setDatas,ano,mes,semanas,semanaSelecionada,setSemanaSelecionada,semanaFim,temMovimento}=filter;
  return <>          <label className={styles.periodField}>{lang==="pt"?"Período":"Period"}
-            <select className={styles.periodControl} value={modoPeriodo} onChange={e=>{setModoPeriodo(e.target.value);setPickerAberto(false);if(e.target.value==="month"&&!dias.some(d=>d.startsWith(periodo)))setPeriodo((dias[0]??mesAtual()).slice(0,7));}} disabled={disabled||consultandoDias}>
+            <select className={styles.periodControl} value={modoPeriodo} onChange={e=>{setModoPeriodo(e.target.value);if(e.target.value==="month"&&!dias.some(d=>d.startsWith(periodo)))setPeriodo((dias[0]??mesAtual()).slice(0,7));}} disabled={disabled||consultandoDias}>
               {([["month","Mês de referência","Reference month"],["week","Últimos 7 dias","Last 7 days"],["day","Diário","Daily"],["calendarWeek","Semanal","Weekly"],["3","Últimos 3 meses","Last 3 months"],["6","Últimos 6 meses","Last 6 months"],["12","Últimos 12 meses","Last 12 months"],["24","Últimos 24 meses","Last 24 months"],["annual","Anual","Annual"],["custom","Personalizado","Custom"]] as const).filter(([v])=>(v==="custom" || v==="day") || (dias.length>0 && (["month","annual","calendarWeek"].includes(v)||temMovimento(periodoRapido(v,ano))))).map(([v,pt,en])=><option key={v} value={v}>{lang==="pt"?pt:en}</option>)}
             </select>
           </label>
           {modoPeriodo==="annual"&&<label className={styles.periodField}>{lang==="pt"?"Ano":"Year"}<select className={styles.periodControl} value={ano} onChange={e=>setPeriodo(dias.find(d=>d.startsWith(e.target.value+"-"))!.slice(0,7))}>{anos.map(y=><option key={y}>{y}</option>)}</select></label>}
           {modoPeriodo==="calendarWeek"&&<label className={styles.periodField}>{lang==="pt"?"Semana":"Week"}<select className={styles.periodControl} value={semanaSelecionada} onChange={e=>setSemanaSelecionada(e.target.value)}>{semanas.map(d=><option key={d} value={d}>{d.split("-").reverse().join("/")} – {semanaFim(d).split("-").reverse().join("/")}</option>)}</select></label>}
           {modoPeriodo==="custom"&&<div className={styles.dateRange}><label>{lang==="pt"?"Início":"Start"}<input type="text" inputMode="numeric" placeholder="DD/MM/AAAA" maxLength={10} className={styles.periodControl} value={datas.inicio} onChange={e=>setDatas({...datas,inicio:formatarDataDigitada(e.target.value)})} aria-invalid={Boolean(datas.inicio && !dataDigitadaParaIso(datas.inicio))}/></label><label>{lang==="pt"?"Fim":"End"}<input type="text" inputMode="numeric" placeholder="DD/MM/AAAA" maxLength={10} className={styles.periodControl} value={datas.fim} onChange={e=>setDatas({...datas,fim:formatarDataDigitada(e.target.value)})} aria-invalid={Boolean(datas.fim && !dataDigitadaParaIso(datas.fim))}/></label></div>}
-        {modoPeriodo==="month"&&<div className={styles.periodField} ref={pickerRef}>
+        {modoPeriodo==="month"&&<label className={styles.periodField}>
           <span>{t("reports.reference")}</span>
-          <button type="button" className={styles.periodControl} aria-haspopup="dialog"
-            disabled={consultandoDias||!dias.length} aria-expanded={pickerAberto} onClick={() => {
-              setAnoVisivel(ano);
-              setPickerAberto(value => !value);
-            }}>
-            <FaCalendarAlt aria-hidden="true" />
-            <span>{new Intl.DateTimeFormat(lang === "pt" ? "pt-BR" : "en-US", { month: "long", year: "numeric" }).format(new Date(ano, mes - 1, 1))}</span>
-          </button>
-          {pickerAberto && (
-            <div className={styles.monthPicker} role="dialog" aria-label={t("reports.reference")}>
-              <div className={styles.monthPickerHeader}>
-                <button type="button" aria-label={lang === "pt" ? "Ano anterior" : "Previous year"}
-                  disabled={!anos.some(y=>y<anoVisivel)} onClick={() => setAnoVisivel(value => anos.find(y=>y<value)??value)}><FaChevronLeft /></button>
-                <strong>{anoVisivel}</strong>
-                <button type="button" aria-label={lang === "pt" ? "Próximo ano" : "Next year"}
-                  disabled={!anos.some(y=>y>anoVisivel)} onClick={() => setAnoVisivel(value => [...anos].reverse().find(y=>y>value)??value)}><FaChevronRight /></button>
-              </div>
-              <div className={styles.monthPickerGrid}>
-                {meses.map((nome, index) => dias.some(d=>d.startsWith(`${anoVisivel}-${String(index+1).padStart(2,"0")}`)) ? (
-                  <button type="button" key={index} aria-pressed={anoVisivel === ano && index + 1 === mes}
-                    className={anoVisivel === ano && index + 1 === mes ? styles.selectedMonth : ""}
-                    onClick={() => {
-                      setPeriodo(`${anoVisivel}-${String(index + 1).padStart(2, "0")}`);
-                      setPickerAberto(false);
-                    }}>{nome}</button>
-                ) : null)}
-              </div>
-              {dias.some(d=>d.startsWith(mesAtual()))&&<button type="button" className={styles.currentMonthButton} onClick={() => {
-                setPeriodo(mesAtual()); setPickerAberto(false);
-              }}>{lang === "pt" ? "Este mês" : "This month"}</button>}
-            </div>
-          )}
-        </div>}
+          <select className={styles.periodControl} value={periodo} disabled={disabled||consultandoDias||!dias.length} onChange={event=>setPeriodo(event.target.value)}>
+            {[...new Set(dias.map(d=>d.slice(0,7)))].sort().reverse().map(value=>{
+              const [year,month]=value.split("-").map(Number);
+              return <option key={value} value={value}>{new Intl.DateTimeFormat(lang==="pt"?"pt-BR":"en-US",{month:"long",year:"numeric"}).format(new Date(year,month-1,1))}</option>;
+            })}
+          </select>
+        </label>}
+
 </>;
 }
