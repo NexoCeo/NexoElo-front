@@ -468,3 +468,8 @@ button.periodControl:hover{border-color:var(--reports-primary)}
 .dateRange{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:2 1 360px;min-width:0}
 .dateRange label{display:grid;gap:7px;min-width:0;font-size:13px;font-weight:700}
 @media(max-width:760px){.reportFilters{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.reportFilters .periodField{width:100%;max-width:100%}.dateRange{width:100%}}
+
+/* Tipografia única dos filtros compartilhados, usando o mês de referência como padrão. */
+.periodField,.dateRange label{font-size:13px;font-weight:700}
+.periodField > .periodControl,.dateRange label > .periodControl,.reportFilters select.periodControl,.reportFilters input.periodControl{box-sizing:border-box;width:100%;min-width:0;font-family:inherit;font-size:13px;font-weight:700;line-height:1.4;color:var(--reports-text)}
+.periodControl option{font-family:inherit;font-size:13px;font-weight:700;color:var(--reports-text);background:var(--reports-panel)}
