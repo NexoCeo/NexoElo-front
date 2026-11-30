@@ -60,6 +60,17 @@ function MetricsLineChart({label,points,resetKey,showAllLabels=false}:{label:str
   </div>;
 }
 
+function ServiceRanking({rows,total,pt}:{rows:{name:string;count:number}[];total:number;pt:boolean}) {
+  return <div className={styles.serviceRanking}>{rows.map((item,index)=>{
+    const percent=total?item.count/total:0;
+    return <div className={styles.serviceRankingItem} key={index}>
+      <div className={styles.serviceRankingHeading}><span>{String(index+1).padStart(2,"0")}</span><strong>{item.name}</strong><b>{item.count}</b></div>
+      <div className={styles.popularTrack} role="progressbar" aria-label={item.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent*100)}><span style={{width:`${percent*100}%`}}/></div>
+      <small>{new Intl.NumberFormat(pt?"pt-BR":"en-US",{style:"percent",maximumFractionDigits:1}).format(percent)} {pt?"dos serviços contabilizados":"of recorded services"}</small>
+    </div>;
+  })}</div>;
+}
+
 function StatusDonut<K extends string>({title,icon,rows,total,centerLabel,pt,available=true,busy=false,onSelect}:{title:string;icon:ReactNode;rows:{key:K;label:string;count:number;color:string;percent?:number}[];total:number;centerLabel:string;pt:boolean;available?:boolean;busy?:boolean;onSelect?:(key:K)=>void}) {
   let offset=0;
   const segments=rows.map(row=>{const start=offset;offset+=total?100*row.count/total:0;return {...row,start,end:offset};});
@@ -102,6 +113,7 @@ export default function AnaliseDados() {
   const activeTab: MetricTab = (Object.keys(tabPaths) as MetricTab[]).find(key => location.pathname === `${metricsBase}/${tabPaths[key]}`) ?? "overview";
   const [chartDetail, setChartDetail] = useState<{ kind: "day" | "week"; index: number } | null>(null);
   const interactiveChartsRef = useRef<HTMLDivElement>(null);
+  const [showAllServices,setShowAllServices]=useState(false);
   const [insightDetail, setInsightDetail] = useState(false);
   const [teamDetail, setTeamDetail] = useState<{ id:number; completedOnly:boolean } | null>(null);
   const [segmentDetail, setSegmentDetail] = useState<SegmentKey | null>(null);
@@ -222,7 +234,7 @@ export default function AnaliseDados() {
       const old = map.get(item.ServicoId);
       map.set(item.ServicoId,{name:item.ServicoNome || "Serviço",count:(old?.count ?? 0)+1});
     }
-    return [...map.values()].sort((a,b)=>b.count-a.count).slice(0,4);
+    return [...map.values()].sort((a,b)=>b.count-a.count);
   },[concludedHistory]);
   const latestBookings = useMemo(() => [...metricsHistory]
     .sort((a,b)=>new Date(b.DataAgendamento).getTime()-new Date(a.DataAgendamento).getTime())
@@ -572,7 +584,9 @@ export default function AnaliseDados() {
       <section className={styles.dashboardPanel}>
         <h2><FaLayerGroup aria-hidden="true"/> Serviços mais procurados</h2>
         <div className={styles.popularList}>
-          {topServices.map((item,index)=><div className={styles.popularRow} key={index}><span>{item.name}</span><div className={styles.popularTrack}><span style={{width:`${100*item.count/Math.max(1,topServices[0]?.count ?? 1)}%`}}/></div><strong>{item.count}</strong></div>)}
+          <ServiceRanking rows={topServices.slice(0,4)} total={topServices.reduce((sum,item)=>sum+item.count,0)} pt={pt}/>
+          {topServices.length>0&&<button type="button" className={styles.serviceRankingMore} onClick={()=>setShowAllServices(true)}>{pt?"Ver todos os serviços":"View all services"}<FaChevronRight aria-hidden="true"/></button>}
+          {showAllServices&&createPortal(<Modal open={true} title={pt?"Serviços mais procurados":"Most requested services"} onClose={()=>setShowAllServices(false)}><ServiceRanking rows={topServices} total={topServices.reduce((sum,item)=>sum+item.count,0)} pt={pt}/></Modal>,document.body)}
           {!topServices.length && <p className={styles.dashboardEmpty}>Nenhum serviço concluído no período.</p>}
         </div>
       </section>
