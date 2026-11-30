@@ -146,11 +146,11 @@ export default function Relatorios() {
       if(controller.signal.aborted)return;
       setDias(values);
       if(values.length){setPeriodo(values[0].slice(0,7));setAnoVisivel(Number(values[0].slice(0,4)));setDatas({inicio:values[0],fim:values[0]});setDiaSelecionado(values[0]);const date=new Date(values[0]+"T12:00:00");date.setDate(date.getDate()-(date.getDay()+6)%7);setSemanaSelecionada(dataLocal(date));}
-      setModoPeriodo("month");
+      setModoPeriodo(values.length?"month":"custom");
     }).catch(()=>{if(!controller.signal.aborted)showNotification({type:"error",title:t("reports.failed"),message:t("reports.error")});}).finally(()=>{if(!controller.signal.aborted)setConsultandoDias(false);});
     return ()=>controller.abort();
   },[usuario]);
-  const periodoValido = !consultandoDias && (intervalo ? temMovimento(intervalo) && Boolean(intervalo.inicio && intervalo.fim && intervalo.inicio<=intervalo.fim && (Date.parse(intervalo.fim)-Date.parse(intervalo.inicio))/86400000<=731) : dias.some(d=>d.startsWith(periodo)));
+  const periodoValido = !consultandoDias && (intervalo ? (modoPeriodo==="custom" || temMovimento(intervalo)) && Boolean(intervalo.inicio && intervalo.fim && intervalo.inicio<=intervalo.fim && (Date.parse(intervalo.fim)-Date.parse(intervalo.inicio))/86400000<=731) : dias.some(d=>d.startsWith(periodo)));
   useEffect(() => {
     if (!pickerAberto) return;
     const fechar = (event: PointerEvent) => {
@@ -283,14 +283,14 @@ export default function Relatorios() {
       <section className={styles.pageHeader}>
         <div className={styles.reportFilters}>
           <label className={styles.periodField}>{lang==="pt"?"Período":"Period"}
-            <select className={styles.periodControl} value={modoPeriodo} onChange={e=>{setModoPeriodo(e.target.value);setPickerAberto(false);if(e.target.value==="month"&&!dias.some(d=>d.startsWith(periodo)))setPeriodo(dias[0].slice(0,7));}} disabled={Boolean(loadingAction)||consultandoDias||!dias.length}>
-              {([["month","Mês de referência","Reference month"],["today","Hoje","Today"],["week","Últimos 7 dias","Last 7 days"],["day","Diário","Daily"],["calendarWeek","Semanal","Weekly"],["3","Últimos 3 meses","Last 3 months"],["6","Últimos 6 meses","Last 6 months"],["12","Últimos 12 meses","Last 12 months"],["24","Últimos 24 meses","Last 24 months"],["annual","Anual","Annual"],["custom","Personalizado","Custom"]] as const).filter(([v])=>["month","annual","custom","day","calendarWeek"].includes(v)||temMovimento(periodoRapido(v,ano))).map(([v,pt,en])=><option key={v} value={v}>{lang==="pt"?pt:en}</option>)}
+            <select className={styles.periodControl} value={!consultandoDias&&!dias.length?"custom":modoPeriodo} onChange={e=>{setModoPeriodo(e.target.value);setPickerAberto(false);if(e.target.value==="month"&&!dias.some(d=>d.startsWith(periodo)))setPeriodo((dias[0]??mesAtual()).slice(0,7));}} disabled={Boolean(loadingAction)||consultandoDias}>
+              {([["month","Mês de referência","Reference month"],["today","Hoje","Today"],["week","Últimos 7 dias","Last 7 days"],["day","Diário","Daily"],["calendarWeek","Semanal","Weekly"],["3","Últimos 3 meses","Last 3 months"],["6","Últimos 6 meses","Last 6 months"],["12","Últimos 12 meses","Last 12 months"],["24","Últimos 24 meses","Last 24 months"],["annual","Anual","Annual"],["custom","Personalizado","Custom"]] as const).filter(([v])=>v==="custom" || (dias.length>0 && (["month","annual","day","calendarWeek"].includes(v)||temMovimento(periodoRapido(v,ano))))).map(([v,pt,en])=><option key={v} value={v}>{lang==="pt"?pt:en}</option>)}
             </select>
           </label>
           {modoPeriodo==="annual"&&<label className={styles.periodField}>{lang==="pt"?"Ano":"Year"}<select className={styles.periodControl} value={ano} onChange={e=>setPeriodo(dias.find(d=>d.startsWith(e.target.value+"-"))!.slice(0,7))}>{anos.map(y=><option key={y}>{y}</option>)}</select></label>}
           {modoPeriodo==="day"&&<label className={styles.periodField}>{lang==="pt"?"Dia":"Day"}<select className={styles.periodControl} value={diaSelecionado} onChange={e=>setDiaSelecionado(e.target.value)}>{dias.map(d=><option key={d} value={d}>{d.split("-").reverse().join("/")}</option>)}</select></label>}
           {modoPeriodo==="calendarWeek"&&<label className={styles.periodField}>{lang==="pt"?"Semana":"Week"}<select className={styles.periodControl} value={semanaSelecionada} onChange={e=>setSemanaSelecionada(e.target.value)}>{semanas.map(d=><option key={d} value={d}>{d.split("-").reverse().join("/")} – {semanaFim(d).split("-").reverse().join("/")}</option>)}</select></label>}
-          {modoPeriodo==="custom"&&<div className={styles.dateRange}><label>{lang==="pt"?"Início":"Start"}<select className={styles.periodControl} value={datas.inicio} onChange={e=>setDatas({...datas,inicio:e.target.value})}>{dias.filter(d=>d<=datas.fim).map(d=><option key={d} value={d}>{d.split("-").reverse().join("/")}</option>)}</select></label><label>{lang==="pt"?"Fim":"End"}<select className={styles.periodControl} value={datas.fim} onChange={e=>setDatas({...datas,fim:e.target.value})}>{dias.filter(d=>d>=datas.inicio).map(d=><option key={d} value={d}>{d.split("-").reverse().join("/")}</option>)}</select></label></div>}
+          {modoPeriodo==="custom"&&<div className={styles.dateRange}><label>{lang==="pt"?"Início":"Start"}<input type="date" className={styles.periodControl} value={datas.inicio} min={"2000-01-01"} max={datas.fim||"2100-12-31"} onChange={e=>setDatas({...datas,inicio:e.target.value})}/></label><label>{lang==="pt"?"Fim":"End"}<input type="date" className={styles.periodControl} value={datas.fim} min={datas.inicio||"2000-01-01"} max={"2100-12-31"} onChange={e=>setDatas({...datas,fim:e.target.value})}/></label></div>}
         {modoPeriodo==="month"&&<div className={styles.periodField} ref={pickerRef}>
           <span>{t("reports.reference")}</span>
           <button type="button" className={styles.periodControl} aria-haspopup="dialog"
