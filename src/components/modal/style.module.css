@@ -16,3 +16,5 @@
  .body input,.body select,.body textarea{max-width:100%}
  .actions{position:sticky;bottom:0;background:var(--theme-background2,#121a2b);padding-top:12px}
 }
+
+.header:has(.back){justify-content:flex-start;gap:10px;align-items:flex-start}.header:has(.back) h2{flex:1;min-width:0;overflow-wrap:anywhere}.back{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;padding:0;border:0;background:transparent;color:inherit;border-radius:6px;font-size:15px;cursor:pointer}.back:hover{background:var(--theme-primary-soft,rgba(128,128,128,.12))}.back:focus-visible{outline:2px solid currentColor;outline-offset:2px}.back:disabled{opacity:.5;cursor:default}
