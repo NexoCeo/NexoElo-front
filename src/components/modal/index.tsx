@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { FaArrowLeft } from "react-icons/fa";
 import styles from "./style.module.css";
 import { useLanguage } from "@/context/LanguageContext";
 
@@ -8,10 +9,12 @@ type ModalProps = {
   children: ReactNode;
   onClose: () => void;
   actions?: ReactNode;
+  onBack?: () => void;
+  backLabel?: string;
   busy?: boolean;
 };
 
-export default function Modal({ open, title, children, onClose, actions, busy = false }: ModalProps) {
+export default function Modal({ open, title, children, onClose, actions, onBack, backLabel, busy = false }: ModalProps) {
   const { t } = useLanguage();
   useEffect(() => {
     if (!open) return;
@@ -29,6 +32,7 @@ export default function Modal({ open, title, children, onClose, actions, busy = 
     }}>
       <section className={styles.dialog} role="dialog" aria-modal="true" aria-label={title}>
         <header className={styles.header}>
+          {onBack && <button className={styles.back} type="button" aria-label={backLabel ?? "Voltar"} title={backLabel ?? "Voltar"} disabled={busy} onClick={onBack}><FaArrowLeft aria-hidden="true"/></button>}
           <h2>{title}</h2>
           <button className={styles.close} type="button" aria-label={t("common.close")} disabled={busy} onClick={onClose}>×</button>
         </header>
