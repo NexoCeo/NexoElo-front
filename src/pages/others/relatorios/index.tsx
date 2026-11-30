@@ -24,6 +24,7 @@ import { useUser } from "@/context/UserContext";
 import { useNotification } from "@/context/NotificationContext";
 import {
   gerarRelatorioPdf,
+  obterDiasComMovimento,
   nomeArquivoRelatorio,
   type TipoRelatorio,
   type PeriodoRelatorio,
@@ -103,6 +104,9 @@ export default function Relatorios() {
   const { showNotification } = useNotification();
   const [periodo, setPeriodo] = useState(mesAtual);
   const [modoPeriodo,setModoPeriodo]=useState("month");
+  const [dias,setDias]=useState<string[]>([]);
+  const [consultandoDias,setConsultandoDias]=useState(true);
+  const anos = useMemo(()=>[...new Set(dias.map(d=>Number(d.slice(0,4))))], [dias]);
   const [datas,setDatas]=useState<PeriodoRelatorio>(()=>periodoRapido("today",new Date().getFullYear()));
   const [categoria,setCategoria]=useState("all");
   const [pickerAberto, setPickerAberto] = useState(false);
@@ -127,8 +131,26 @@ export default function Relatorios() {
     () => periodo.split("-").map((value) => Number(value)),
     [periodo],
   );
-  const intervalo = modoPeriodo==="month"?undefined:modoPeriodo==="custom"?datas:periodoRapido(modoPeriodo,ano);
-  const periodoValido = !intervalo || Boolean(intervalo.inicio && intervalo.fim && intervalo.inicio<=intervalo.fim && (Date.parse(intervalo.fim)-Date.parse(intervalo.inicio))/86400000<=731);
+  const semanas=useMemo(()=>[...new Set(dias.map(d=>{const date=new Date(d+"T12:00:00");date.setDate(date.getDate()-(date.getDay()+6)%7);return dataLocal(date);} ))], [dias]);
+  const [diaSelecionado,setDiaSelecionado]=useState("");
+  const [semanaSelecionada,setSemanaSelecionada]=useState("");
+  const semanaFim=(inicio:string)=>{const date=new Date(inicio+"T12:00:00");date.setDate(date.getDate()+6);return dataLocal(date);};
+  const intervalo = modoPeriodo==="month"?undefined:modoPeriodo==="custom"?datas:modoPeriodo==="day"?{inicio:diaSelecionado,fim:diaSelecionado}:modoPeriodo==="calendarWeek"?{inicio:semanaSelecionada,fim:semanaSelecionada?semanaFim(semanaSelecionada):""}:periodoRapido(modoPeriodo,ano);
+  const temMovimento=(range:PeriodoRelatorio)=>dias.some(d=>d>=range.inicio&&d<=range.fim);
+  const anoSelecionado=usuario?.Papel;
+  useEffect(()=>{
+    const controller=new AbortController();
+    setConsultandoDias(true);setDias([]);
+    if(anoSelecionado!=="EMPRESA"&&anoSelecionado!=="AUTONOMO"){setConsultandoDias(false);return;}
+    obterDiasComMovimento(controller.signal).then(values=>{
+      if(controller.signal.aborted)return;
+      setDias(values);
+      if(values.length){setPeriodo(values[0].slice(0,7));setAnoVisivel(Number(values[0].slice(0,4)));setDatas({inicio:values[0],fim:values[0]});setDiaSelecionado(values[0]);const date=new Date(values[0]+"T12:00:00");date.setDate(date.getDate()-(date.getDay()+6)%7);setSemanaSelecionada(dataLocal(date));}
+      setModoPeriodo("month");
+    }).catch(()=>{if(!controller.signal.aborted)showNotification({type:"error",title:t("reports.failed"),message:t("reports.error")});}).finally(()=>{if(!controller.signal.aborted)setConsultandoDias(false);});
+    return ()=>controller.abort();
+  },[usuario]);
+  const periodoValido = !consultandoDias && (intervalo ? temMovimento(intervalo) && Boolean(intervalo.inicio && intervalo.fim && intervalo.inicio<=intervalo.fim && (Date.parse(intervalo.fim)-Date.parse(intervalo.inicio))/86400000<=731) : dias.some(d=>d.startsWith(periodo)));
   useEffect(() => {
     if (!pickerAberto) return;
     const fechar = (event: PointerEvent) => {
@@ -261,16 +283,18 @@ export default function Relatorios() {
       <section className={styles.pageHeader}>
         <div className={styles.reportFilters}>
           <label className={styles.periodField}>{lang==="pt"?"Período":"Period"}
-            <select className={styles.periodControl} value={modoPeriodo} onChange={e=>{setModoPeriodo(e.target.value);setPickerAberto(false);}} disabled={Boolean(loadingAction)}>
-              {([["month","Mês de referência","Reference month"],["today","Hoje","Today"],["week","Últimos 7 dias","Last 7 days"],["3","Últimos 3 meses","Last 3 months"],["6","Últimos 6 meses","Last 6 months"],["12","Últimos 12 meses","Last 12 months"],["24","Últimos 24 meses","Last 24 months"],["annual","Anual","Annual"],["custom","Personalizado","Custom"]] as const).map(([v,pt,en])=><option key={v} value={v}>{lang==="pt"?pt:en}</option>)}
+            <select className={styles.periodControl} value={modoPeriodo} onChange={e=>{setModoPeriodo(e.target.value);setPickerAberto(false);if(e.target.value==="month"&&!dias.some(d=>d.startsWith(periodo)))setPeriodo(dias[0].slice(0,7));}} disabled={Boolean(loadingAction)||consultandoDias||!dias.length}>
+              {([["month","Mês de referência","Reference month"],["today","Hoje","Today"],["week","Últimos 7 dias","Last 7 days"],["day","Diário","Daily"],["calendarWeek","Semanal","Weekly"],["3","Últimos 3 meses","Last 3 months"],["6","Últimos 6 meses","Last 6 months"],["12","Últimos 12 meses","Last 12 months"],["24","Últimos 24 meses","Last 24 months"],["annual","Anual","Annual"],["custom","Personalizado","Custom"]] as const).filter(([v])=>["month","annual","custom","day","calendarWeek"].includes(v)||temMovimento(periodoRapido(v,ano))).map(([v,pt,en])=><option key={v} value={v}>{lang==="pt"?pt:en}</option>)}
             </select>
           </label>
-          {modoPeriodo==="annual"&&<label className={styles.periodField}>{lang==="pt"?"Ano":"Year"}<select className={styles.periodControl} value={ano} onChange={e=>setPeriodo(e.target.value+"-01")}>{Array.from({length:31},(_,i)=>new Date().getFullYear()-i).map(y=><option key={y}>{y}</option>)}</select></label>}
-          {modoPeriodo==="custom"&&<div className={styles.dateRange}><label>{lang==="pt"?"Início":"Start"}<input className={styles.periodControl} type="date" value={datas.inicio} onChange={e=>setDatas({...datas,inicio:e.target.value})}/></label><label>{lang==="pt"?"Fim":"End"}<input className={styles.periodControl} type="date" value={datas.fim} onChange={e=>setDatas({...datas,fim:e.target.value})}/></label></div>}
+          {modoPeriodo==="annual"&&<label className={styles.periodField}>{lang==="pt"?"Ano":"Year"}<select className={styles.periodControl} value={ano} onChange={e=>setPeriodo(dias.find(d=>d.startsWith(e.target.value+"-"))!.slice(0,7))}>{anos.map(y=><option key={y}>{y}</option>)}</select></label>}
+          {modoPeriodo==="day"&&<label className={styles.periodField}>{lang==="pt"?"Dia":"Day"}<select className={styles.periodControl} value={diaSelecionado} onChange={e=>setDiaSelecionado(e.target.value)}>{dias.map(d=><option key={d} value={d}>{d.split("-").reverse().join("/")}</option>)}</select></label>}
+          {modoPeriodo==="calendarWeek"&&<label className={styles.periodField}>{lang==="pt"?"Semana":"Week"}<select className={styles.periodControl} value={semanaSelecionada} onChange={e=>setSemanaSelecionada(e.target.value)}>{semanas.map(d=><option key={d} value={d}>{d.split("-").reverse().join("/")} – {semanaFim(d).split("-").reverse().join("/")}</option>)}</select></label>}
+          {modoPeriodo==="custom"&&<div className={styles.dateRange}><label>{lang==="pt"?"Início":"Start"}<select className={styles.periodControl} value={datas.inicio} onChange={e=>setDatas({...datas,inicio:e.target.value})}>{dias.filter(d=>d<=datas.fim).map(d=><option key={d} value={d}>{d.split("-").reverse().join("/")}</option>)}</select></label><label>{lang==="pt"?"Fim":"End"}<select className={styles.periodControl} value={datas.fim} onChange={e=>setDatas({...datas,fim:e.target.value})}>{dias.filter(d=>d>=datas.inicio).map(d=><option key={d} value={d}>{d.split("-").reverse().join("/")}</option>)}</select></label></div>}
         {modoPeriodo==="month"&&<div className={styles.periodField} ref={pickerRef}>
           <span>{t("reports.reference")}</span>
           <button type="button" className={styles.periodControl} aria-haspopup="dialog"
-            aria-expanded={pickerAberto} onClick={() => {
+            disabled={consultandoDias||!dias.length} aria-expanded={pickerAberto} onClick={() => {
               setAnoVisivel(ano);
               setPickerAberto(value => !value);
             }}>
@@ -281,24 +305,24 @@ export default function Relatorios() {
             <div className={styles.monthPicker} role="dialog" aria-label={t("reports.reference")}>
               <div className={styles.monthPickerHeader}>
                 <button type="button" aria-label={lang === "pt" ? "Ano anterior" : "Previous year"}
-                  disabled={anoVisivel <= 2000} onClick={() => setAnoVisivel(value => value - 1)}><FaChevronLeft /></button>
+                  disabled={!anos.some(y=>y<anoVisivel)} onClick={() => setAnoVisivel(value => anos.find(y=>y<value)??value)}><FaChevronLeft /></button>
                 <strong>{anoVisivel}</strong>
                 <button type="button" aria-label={lang === "pt" ? "Próximo ano" : "Next year"}
-                  disabled={anoVisivel >= 2100} onClick={() => setAnoVisivel(value => value + 1)}><FaChevronRight /></button>
+                  disabled={!anos.some(y=>y>anoVisivel)} onClick={() => setAnoVisivel(value => [...anos].reverse().find(y=>y>value)??value)}><FaChevronRight /></button>
               </div>
               <div className={styles.monthPickerGrid}>
-                {meses.map((nome, index) => (
+                {meses.map((nome, index) => dias.some(d=>d.startsWith(`${anoVisivel}-${String(index+1).padStart(2,"0")}`)) ? (
                   <button type="button" key={index} aria-pressed={anoVisivel === ano && index + 1 === mes}
                     className={anoVisivel === ano && index + 1 === mes ? styles.selectedMonth : ""}
                     onClick={() => {
                       setPeriodo(`${anoVisivel}-${String(index + 1).padStart(2, "0")}`);
                       setPickerAberto(false);
                     }}>{nome}</button>
-                ))}
+                ) : null)}
               </div>
-              <button type="button" className={styles.currentMonthButton} onClick={() => {
+              {dias.some(d=>d.startsWith(mesAtual()))&&<button type="button" className={styles.currentMonthButton} onClick={() => {
                 setPeriodo(mesAtual()); setPickerAberto(false);
-              }}>{lang === "pt" ? "Este mês" : "This month"}</button>
+              }}>{lang === "pt" ? "Este mês" : "This month"}</button>}
             </div>
           )}
         </div>}
@@ -306,6 +330,7 @@ export default function Relatorios() {
         </div>
       </section>
 
+      {!consultandoDias&&!dias.length&&<p role="status">{lang==="pt"?"Nenhum período com movimentação disponível.":"No periods with activity available."}</p>}
       <section className={styles.reportGrid} aria-label={t("reports.available")}>
         {relatoriosTraduzidos.map((relatorio) => {
           const previewLoading = loadingAction === `${relatorio.tipo}:preview`;
