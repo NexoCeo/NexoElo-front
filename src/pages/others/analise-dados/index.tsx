@@ -1,3 +1,4 @@
+import PeriodFilter,{usePeriodFilter,dataLocal} from "@/components/period-filter";
 import { useLocation, useNavigate } from "react-router-dom";
 import api from "@/services/api";
 import { formatPersonName } from "@/context/UserContext";
@@ -102,7 +103,11 @@ export default function AnaliseDados() {
       document.removeEventListener("keydown", onEscape);
     };
   }, [openMetricsFilter]);
-  const [periodFilter, setPeriodFilter] = useState(() => { const today = new Date(); return `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}`; });
+  const movementDays=useMemo(()=>[...new Set(historico.map(item=>new Date(item.DataAgendamento)).filter(date=>Number.isFinite(date.getTime())).map(dataLocal))].sort().reverse(),[historico]);
+  const filter=usePeriodFilter(movementDays,carregando);
+  const {range,periodoValido}=filter;
+  const periodFilter=range.inicio+":"+range.fim;
+  const rangeLabel=range.inicio&&range.fim?range.inicio.split("-").reverse().join("/")+" – "+range.fim.split("-").reverse().join("/"):"—";
   useEffect(() => { setChartDetail(null); }, [activeTab, periodFilter, professionalFilter]);
   useEffect(() => {
     if (!chartDetail) return;
@@ -159,36 +164,29 @@ export default function AnaliseDados() {
       start.setDate(Math.min(day, new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate()));
       return Number.isFinite(date.getTime()) && date >= start && date < end;
     }
-    const [year, month] = periodFilter.split("-").map(Number);
-    return Number.isFinite(date.getTime()) &&
-      date.getFullYear() === year && date.getMonth() + 1 === month &&
+    return periodoValido && Number.isFinite(date.getTime()) &&
+      dataLocal(date)>=range.inicio && dataLocal(date)<=range.fim &&
       (professionalFilter === "TODOS" || (String(item.ProfissionalId ?? "") === professionalFilter || item.Profissionais?.some(person => String(person.Id) === professionalFilter)));
-  }), [historico, periodFilter, professionalFilter, activeTab, recurrenceMonths]);
+  }), [historico, range.inicio,range.fim,periodoValido, professionalFilter, activeTab, recurrenceMonths]);
   const concludedHistory = useMemo(() =>
     metricsHistory.filter(item => item.Status?.toUpperCase() === "CONCLUIDO"), [metricsHistory]);
   const recordedRevenue = concludedHistory.reduce((sum, item) => sum + (Number(item.ValorServico ?? item.Valor ?? 0) || 0), 0);
   const distinctCustomers = new Set(concludedHistory.map(item => item.ClienteId).filter(id => id > 0)).size;
   const averageTicket = concludedHistory.length ? recordedRevenue / concludedHistory.length : 0;
-  const referenceMonth = useMemo(() => {
-    const [year, month] = periodFilter.split("-").map(Number);
-    return { year, month, count: new Date(year, month, 0).getDate() };
-  }, [periodFilter]);
   const dailyCounts = useMemo(() => {
-    const days = Array.from({ length: referenceMonth.count }, (_, index) => ({ day:index + 1, count:0, revenue:0 }));
-    for (const item of metricsHistory) {
-      const date = new Date(item.DataAgendamento);
-      const entry = days[date.getDate()-1];
-      if (!entry) continue;
-      entry.count++;
-      if (item.Status?.toUpperCase() === "CONCLUIDO") entry.revenue += Number(item.ValorServico ?? item.Valor ?? 0) || 0;
-    }
+    if(!periodoValido)return [];
+    const start=new Date(range.inicio+"T12:00:00"),end=new Date(range.fim+"T12:00:00");
+    const days:{date:string;count:number;revenue:number}[]=[];
+    for(let date=new Date(start);date<=end;date.setDate(date.getDate()+1))days.push({date:dataLocal(date),count:0,revenue:0});
+    const lookup=new Map(days.map(day=>[day.date,day]));
+    for(const item of metricsHistory){const entry=lookup.get(dataLocal(new Date(item.DataAgendamento)));if(!entry)continue;entry.count++;if(item.Status?.toUpperCase()==="CONCLUIDO")entry.revenue+=Number(item.ValorServico??item.Valor??0)||0;}
     return days;
-  }, [metricsHistory, referenceMonth]);
-  const weeklyRevenue = useMemo(() => {
-    const weeks = Array.from({length:Math.ceil(referenceMonth.count / 7)}, (_,index) => ({label:`Sem ${index+1}`,value:0}));
-    dailyCounts.forEach(item => { weeks[Math.floor((item.day-1)/7)].value += item.revenue; });
+  },[metricsHistory,range.inicio,range.fim,periodoValido]);
+  const weeklyRevenue = useMemo(()=>{
+    const weeks:{label:string;value:number;range:string}[]=[];
+    for(let i=0;i<dailyCounts.length;i+=7){const chunk=dailyCounts.slice(i,i+7);weeks.push({label:"Sem "+(weeks.length+1),value:chunk.reduce((sum,d)=>sum+d.revenue,0),range:chunk[0].date.split("-").reverse().join("/")+" – "+chunk[chunk.length-1].date.split("-").reverse().join("/")});}
     return weeks;
-  }, [dailyCounts, referenceMonth]);
+  },[dailyCounts]);
   const topServices = useMemo(() => {
     const map = new Map<number,{name:string,count:number}>();
     for (const item of concludedHistory) {
@@ -202,31 +200,6 @@ export default function AnaliseDados() {
     .slice(0,4),[metricsHistory]);
   const maxWeeklyRevenue = Math.max(1,...weeklyRevenue.map(item=>item.value));
   const dashboardMoney = (value:number) => new Intl.NumberFormat(lang === "pt" ? "pt-BR" : "en-US",{style:"currency",currency:"BRL"}).format(value);
-  const monthOptions = useMemo(() => {
-    const months = new Set<string>();
-    for (const item of historico) {
-      const date = new Date(item.DataAgendamento);
-      if (Number.isNaN(date.getTime())) continue;
-      // Todo agendamento conta como movimentação, independentemente do status.
-      months.add(`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}`);
-    }
-    return [...months].sort((a,b) => b.localeCompare(a)).map(value => {
-      const [year, month] = value.split("-").map(Number);
-      return {
-        value,
-        label: new Intl.DateTimeFormat(lang === "pt" ? "pt-BR" : "en-US", {
-          month:"long", year:"numeric",
-        }).format(new Date(year, month - 1, 1)),
-      };
-    });
-  }, [historico, lang]);
-  useEffect(() => {
-    if (carregando || !monthOptions.length) return;
-    if (!monthOptions.some(option => option.value === periodFilter)) {
-      setPeriodFilter(monthOptions[0].value);
-    }
-  }, [carregando, monthOptions, periodFilter]);
-
   const [anoGrafico, setAnoGrafico] = useState(() => new Date().getFullYear());
   const [mesDetalhe, setMesDetalhe] = useState<number | null>(null);
   const [servicoDetalhe, setServicoDetalhe] = useState<number | null>(null);
@@ -299,6 +272,7 @@ export default function AnaliseDados() {
     return () => window.removeEventListener("keydown", esc);
   }, [mesDetalhe, servicoDetalhe]);
   const cssVars = {
+    "--reports-panel":theme.colors.background2,"--reports-text":theme.colors.text,"--reports-muted":theme.colors.inactive,"--reports-border":theme.colors.bottom,"--reports-primary":theme.colors.primary,
     "--analysis-panel": theme.colors.background2,
     "--analysis-text": theme.colors.text,
     "--analysis-muted": theme.colors.inactive,
@@ -322,7 +296,7 @@ export default function AnaliseDados() {
   const insightCancelled = insightBookings.filter(item => item.Status?.trim().toUpperCase() === "CANCELADO");
   const insightCancelledValue = insightCancelled.reduce((sum,item) => sum + amount(item),0);
   const insightCustomers = new Set(insightBookings.filter(item => item.Status?.trim().toUpperCase() === "CONCLUIDO" && item.ClienteId > 0).map(item => item.ClienteId));
-  const monthStart = new Date(referenceMonth.year,referenceMonth.month-1,1).getTime();
+  const monthStart = new Date(range.inicio+"T00:00:00").getTime();
   const previousCustomers = new Set(historico.filter(item => item.Status?.trim().toUpperCase() === "CONCLUIDO" && item.ClienteId > 0 && new Date(item.DataAgendamento).getTime() < monthStart).map(item => item.ClienteId));
   const newCustomerCount = [...insightCustomers].filter(id => !previousCustomers.has(id)).length;
   const insights: { id:string; title:string; description:string; action:string; color:string; icon:ReactNode; onClick:()=>void }[] = [];
@@ -424,33 +398,7 @@ export default function AnaliseDados() {
           </button>)}
         </div>}
       </div> : <>
-      <div className={styles.topFilter}>
-        <span>Período</span>
-        <button type="button" className={styles.filterInput}
-          disabled={carregando || !monthOptions.length}
-          aria-label="Período das métricas"
-          aria-haspopup="listbox"
-          aria-controls="metrics-period-options"
-          aria-expanded={openMetricsFilter === "periodo"}
-          onClick={() => setOpenMetricsFilter(open => open === "periodo" ? null : "periodo")}>
-          <FaCalendarAlt aria-hidden="true" />
-          <span className={styles.filterValue}>{monthOptions.find(option => option.value === periodFilter)?.label ?? (carregando ? "Carregando períodos..." : "Sem movimentação")}</span>
-          <FaChevronDown aria-hidden="true" />
-        </button>
-        {openMetricsFilter === "periodo" && (
-          <div id="metrics-period-options" className={styles.filterOptions} role="listbox" aria-label="Selecionar período">
-            {monthOptions.map(option => (
-              <button type="button" role="option" aria-selected={periodFilter === option.value}
-                className={periodFilter === option.value ? styles.filterOptionSelected : ""}
-                key={option.value}
-                onClick={() => { setPeriodFilter(option.value); setOpenMetricsFilter(null); }}>
-                {option.label}
-                {periodFilter === option.value && <span aria-hidden="true">✓</span>}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      <div className={styles.sharedPeriodFilters}><PeriodFilter filter={filter}/></div>
       <div className={styles.topFilter}>
         <span>Profissional</span>
         <button type="button" className={styles.filterInput}
@@ -489,7 +437,7 @@ export default function AnaliseDados() {
       <div className={styles.dashboardCharts}>
         <section className={styles.dashboardPanel}>
           <div className={styles.revenueTitle}><h2><FaDollarSign aria-hidden="true"/>{pt?"Valor concluído por semana":"Completed value by week"}</h2><strong>{dashboardMoney(recordedRevenue)}</strong></div>
-          <MetricsLineChart label={pt?"Valor concluído por semana":"Completed value by week"} showAllLabels points={weeklyRevenue.map((week,index) => ({label:week.label,title: `${String(index*7+1).padStart(2,"0")}/${String(referenceMonth.month).padStart(2,"0")} – ${String(Math.min(index*7+7,referenceMonth.count)).padStart(2,"0")}/${String(referenceMonth.month).padStart(2,"0")}`,value:week.value,details:[(pt?"Valor concluído":"Completed value")+": "+dashboardMoney(week.value)]}))} resetKey={periodFilter+":"+professionalFilter}/>
+          <MetricsLineChart label={pt?"Valor concluído por semana":"Completed value by week"} showAllLabels points={weeklyRevenue.map(week => ({label:week.label,title: week.range,value:week.value,details:[(pt?"Valor concluído":"Completed value")+": "+dashboardMoney(week.value)]}))} resetKey={periodFilter+":"+professionalFilter}/>
         </section>
         <section className={styles.dashboardPanel}><h2><FaDollarSign />{pt ? "Situação dos pagamentos" : "Payment status"}</h2><div className={styles.popularList}>{[...new Set(concludedHistory.map(item => item.StatusPagamento || (pt ? "Não informado" : "Unknown")))].map(status => <div className={styles.detailService} key={status}><span>{status}</span><strong>{concludedHistory.filter(item => (item.StatusPagamento || (pt ? "Não informado" : "Unknown")) === status).length}</strong></div>)}</div><p className={styles.note}>{pt ? "Valores de serviços registrados não equivalem a pagamentos confirmados." : "Recorded service values are not confirmed payments."}</p></section>
       </div>
@@ -552,7 +500,7 @@ export default function AnaliseDados() {
       </div>
       {teamDetail && selectedTeamMember && createPortal(
         <Modal open={true} title={selectedTeamMember.name} onClose={() => setTeamDetail(null)}>
-          <p style={{color:"var(--theme-text-muted)"}}>{teamDetail.completedOnly ? (pt ? "Agendamentos concluídos" : "Completed appointments") : (pt ? "Todos os agendamentos" : "All appointments")} · {new Intl.DateTimeFormat(pt ? "pt-BR" : "en-US",{month:"long",year:"numeric"}).format(new Date(referenceMonth.year,referenceMonth.month-1,1))} · {selectedTeamAppointments.length}</p>
+          <p style={{color:"var(--theme-text-muted)"}}>{teamDetail.completedOnly ? (pt ? "Agendamentos concluídos" : "Completed appointments") : (pt ? "Todos os agendamentos" : "All appointments")} · {rangeLabel} · {selectedTeamAppointments.length}</p>
           <div style={{display:"grid",gap:10}}>
             {selectedTeamAppointments.map(item => {
               const services = item.ServicosDetalhados?.filter(service => service.ProfissionalId === teamDetail.id).map(service => service.Nome).filter(Boolean);
@@ -571,7 +519,7 @@ export default function AnaliseDados() {
     </>}
     {activeTab === "occupancy" && <>
       <section className={styles.dashboardMetrics}>{metric(pt ? "Agendados e concluídos" : "Scheduled and completed", occupied.length)}{metric(pt ? "Horas reservadas conhecidas" : "Known booked hours", (bookedMinutes/60).toLocaleString(pt ? "pt-BR" : "en-US",{maximumFractionDigits:2})+" h")}{metric(pt ? "Dias com reservas" : "Days with bookings", new Set(occupied.map(item => new Date(item.DataAgendamento).getDate())).size)}{metric(pt ? "Cancelamentos" : "Cancellations", cancelled.length)}</section>
-      <div className={styles.dashboardCharts}>{ranking(pt ? "Reservas por horário de início" : "Bookings by start hour", hourly)}{ranking(pt ? "Reservas por dia" : "Bookings by day", dailyCounts.map(day => ({name:String(day.day).padStart(2,"0")+"/"+String(referenceMonth.month).padStart(2,"0"),count:occupied.filter(item => new Date(item.DataAgendamento).getDate() === day.day).length})).filter(day => day.count > 0))}</div>
+      <div className={styles.dashboardCharts}>{ranking(pt ? "Reservas por horário de início" : "Bookings by start hour", hourly)}{ranking(pt ? "Reservas por dia" : "Bookings by day", dailyCounts.map(day => ({name:day.date.slice(5).split("-").reverse().join("/"),count:occupied.filter(item => dataLocal(new Date(item.DataAgendamento)) === day.date).length})).filter(day => day.count > 0))}</div>
       <p className={styles.note}>{pt ? "Horas calculadas apenas para reservas com duração informada. A taxa de ocupação exige a capacidade disponível da agenda." : "Hours include bookings with known duration only. Occupancy rate requires available calendar capacity."} ({knownDuration.length}/{occupied.length})</p>
     </>}
     {activeTab === "overview" && <>
@@ -584,17 +532,14 @@ export default function AnaliseDados() {
     <div className={styles.dashboardCharts} ref={interactiveChartsRef}>
       <section className={styles.dashboardPanel}>
         <h2><FaCalendarAlt aria-hidden="true" /> Agendamentos no período</h2>
-        <MetricsLineChart label={pt?"Agendamentos no período":"Appointments in period"} points={dailyCounts.map(day => ({ label: String(day.day).padStart(2,"0")+"/"+String(referenceMonth.month).padStart(2,"0"), title: new Intl.DateTimeFormat(pt?"pt-BR":"en-US",{day:"2-digit",month:"2-digit",year:"numeric"}).format(new Date(referenceMonth.year,referenceMonth.month-1,day.day)), value:day.count, details:[(pt?"Agendamentos":"Appointments")+": "+day.count,(pt?"Valor concluído":"Completed value")+": "+dashboardMoney(day.revenue)] }))} resetKey={periodFilter+":"+professionalFilter}/>
+        <MetricsLineChart label={pt?"Agendamentos no período":"Appointments in period"} points={dailyCounts.map(day => ({ label: day.date.slice(5).split("-").reverse().join("/"), title: day.date.split("-").reverse().join("/"), value:day.count, details:[(pt?"Agendamentos":"Appointments")+": "+day.count,(pt?"Valor concluído":"Completed value")+": "+dashboardMoney(day.revenue)] }))} resetKey={periodFilter+":"+professionalFilter}/>
       </section>
       <section className={styles.dashboardPanel}>
         <div className={styles.revenueTitle}><h2><FaDollarSign aria-hidden="true" /> Valor concluído por semana</h2><strong>{dashboardMoney(recordedRevenue)}</strong></div>
-        <div className={styles.weekChart} role="group" aria-label={`Valores dos agendamentos concluídos por semana: ${dashboardMoney(recordedRevenue)} no mês`}>
+        <div className={styles.weekChart} role="group" aria-label={`Valores dos agendamentos concluídos por semana: ${dashboardMoney(recordedRevenue)} no período`}>
           {weeklyRevenue.map((week,index) => {
             const selected = chartDetail?.kind === "week" && chartDetail.index === index;
-            const first = index*7+1;
-            const last = Math.min(first+6, referenceMonth.count);
-            const month = String(referenceMonth.month).padStart(2,"0");
-            const range = `${String(first).padStart(2,"0")}/${month} – ${String(last).padStart(2,"0")}/${month}`;
+            const range = week.range;
             return <div className={styles.weekBarColumn} key={week.label} style={{position:"relative"}} onPointerLeave={event => {if(event.pointerType === "mouse") setChartDetail(current => current?.kind === "week" ? null : current);}}>
               <button type="button" className={styles.weekBarTrack} aria-label={`${range}: ${dashboardMoney(week.value)}`} aria-pressed={selected} style={{padding:0,borderTop:0,borderLeft:0,borderRight:0,cursor:"pointer",touchAction:"pan-y"}} onPointerEnter={event => {if(event.pointerType === "mouse") setChartDetail({kind:"week",index});}} onFocus={() => setChartDetail({kind:"week",index})} onBlur={() => setChartDetail(current => current?.kind === "week" && current.index === index ? null : current)} onClick={() => setChartDetail({kind:"week",index})}><span className={styles.weekBar} style={{display:"block",height:`${Math.max(week.value>0?2:0,(week.value/maxWeeklyRevenue)*100)}%`}}/></button>
               <span>{week.label}</span>
@@ -617,7 +562,7 @@ export default function AnaliseDados() {
       </div>
     </section>
     {insightDetail && createPortal(<Modal open={true} title={pt?"Agendamentos cancelados":"Cancelled appointments"} onClose={()=>setInsightDetail(false)}>
-      <p>{insightCancelled.length} {pt?"agendamentos":"appointments"} · {dashboardMoney(insightCancelledValue)} · {new Intl.DateTimeFormat(pt?"pt-BR":"en-US",{month:"long",year:"numeric"}).format(new Date(referenceMonth.year,referenceMonth.month-1,1))}</p>
+      <p>{insightCancelled.length} {pt?"agendamentos":"appointments"} · {dashboardMoney(insightCancelledValue)} · {rangeLabel}</p>
       <div style={{display:"grid",gap:10}}>{[...insightCancelled].sort((a,b)=>new Date(b.DataAgendamento).getTime()-new Date(a.DataAgendamento).getTime()).map(item=><article key={item.Id} style={{border:"1px solid var(--theme-bottom)",borderRadius:10,padding:12,display:"grid",gap:5,overflowWrap:"anywhere"}}><strong>{formatPersonName(item.ClienteNome)||"#"+item.ClienteId}</strong><span>{formatarHorario(item.DataAgendamento)}</span><span>{item.ServicoNome}</span><strong style={{color:"var(--theme-error,#ef4444)"}}>{dashboardMoney(amount(item))}</strong>{item.MotivoCancelamento&&<small>{pt?"Motivo":"Reason"}: {item.MotivoCancelamento}</small>}</article>)}</div>
     </Modal>,document.body)}
     <div className={styles.dashboardBottom}>
