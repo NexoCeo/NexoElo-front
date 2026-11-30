@@ -551,3 +551,10 @@
 .serviceRankingItem>small{font-size:11px}
 .serviceRankingMore{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;padding:14px 0 0;border:0;background:transparent;color:#439eff;font-family:inherit;font-size:12px;text-align:left;cursor:pointer}
 .serviceRankingMore svg{flex:none}
+
+.latestCards{display:grid;gap:10px;min-width:0;width:100%}
+.latestCard{min-width:0;overflow:hidden;border:1px solid var(--analysis-border);border-radius:12px;background:var(--theme-background-color,var(--analysis-panel));box-sizing:border-box}
+.latestCardToggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:13px;border:0;background:transparent;color:var(--analysis-text);font:inherit;text-align:left;cursor:pointer;box-sizing:border-box}
+.latestCardIdentity{display:grid;gap:4px;min-width:0}.latestCardIdentity strong{font-size:14px;font-weight:650;overflow-wrap:anywhere}.latestCardIdentity time{font-size:11px;color:var(--analysis-muted)}
+.latestCardState{display:flex;align-items:center;gap:9px;flex-shrink:0;font-size:11px}.latestCardState svg{font-size:10px;color:var(--analysis-muted)}
+.latestCardDetails{display:grid;gap:9px;margin:0 13px;padding:13px 0;border-top:1px solid var(--analysis-border);min-width:0}.latestCardDetails span{font-size:11px;color:var(--analysis-muted)}.latestCardDetails strong{font-size:13px;font-weight:600;overflow-wrap:anywhere}.latestCardDetails>div{display:flex;justify-content:space-between;align-items:center;gap:8px}.latestCardDetails>div strong{text-align:right}
