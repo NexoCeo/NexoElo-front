@@ -1,7 +1,7 @@
 .shell {
   --sidebar-width: 260px;
   --shared-header-height: 60px;
-  --shared-header-clearance: 10px;
+  --shared-header-clearance: 12px;
   min-height: 100dvh;
   width: 100%;
   overflow-x: hidden;
@@ -45,14 +45,14 @@
 /* Navegação compacta exclusiva dos celulares. Desktop continua com a sidebar. */
 .mobileNavHost{display:none}
 @media(max-width:760px){
-  .shell{--mobile-nav-height:68px;--shared-header-height:60px;--shared-header-clearance:0px}
+  .shell{--mobile-nav-height:68px;--shared-header-height:60px}
   .content,.contentShifted{
     width:100%;
     min-width:0;
     max-width:100%;
     min-height:calc(100dvh - var(--mobile-nav-height));
     margin-left:0!important;
-    padding-top:var(--shared-header-height);
+    padding-top:calc(var(--shared-header-height) + var(--shared-header-clearance));
     padding-bottom:calc(var(--mobile-nav-height) + env(safe-area-inset-bottom,0px) + 14px);
     transition:none;
     overflow-x:clip;
