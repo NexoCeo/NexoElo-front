@@ -558,3 +558,8 @@
 .latestCardIdentity{display:grid;gap:4px;min-width:0}.latestCardIdentity strong{font-size:14px;font-weight:650;overflow-wrap:anywhere}.latestCardIdentity time{font-size:11px;color:var(--analysis-muted)}
 .latestCardState{display:flex;align-items:center;gap:9px;flex-shrink:0;font-size:11px}.latestCardState svg{font-size:10px;color:var(--analysis-muted)}
 .latestCardDetails{display:grid;gap:9px;margin:0 13px;padding:13px 0;border-top:1px solid var(--analysis-border);min-width:0}.latestCardDetails span{font-size:11px;color:var(--analysis-muted)}.latestCardDetails strong{font-size:13px;font-weight:600;overflow-wrap:anywhere}.latestCardDetails>div{display:flex;justify-content:space-between;align-items:center;gap:8px}.latestCardDetails>div strong{text-align:right}
+
+.dashboardFilters .filterInput{align-items:center;box-sizing:border-box;padding-right:3px;font-size:11px}
+.dashboardFilters .filterValue{font-size:11px;line-height:1.3}
+.dashboardFilters .filterInput>svg:last-child{align-self:center;flex:0 0 12px;width:12px;height:12px;margin-left:3px}
+.dashboardFilters .filterOptions button{font-size:11px}
