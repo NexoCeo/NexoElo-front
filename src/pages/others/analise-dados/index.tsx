@@ -433,8 +433,9 @@ export default function AnaliseDados() {
         </div>}
       </div> : <>
       <div className={styles.sharedPeriodFilters}><PeriodFilter filter={filter}/></div>
-      <div className={styles.topFilter}>
+      <div className={styles.professionalField}>
         <span>Profissional</span>
+        <div className={styles.topFilter}>
         <button type="button" className={styles.filterInput}
           aria-label="Profissional das métricas"
           aria-haspopup="listbox"
@@ -458,6 +459,7 @@ export default function AnaliseDados() {
             ))}
           </div>
         )}
+        </div>
       </div>
       </>}
     </header>
