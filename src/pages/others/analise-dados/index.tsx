@@ -87,7 +87,7 @@ function ServiceRanking({rows,total,pt,financial=false}:{rows:{name:string;count
     const percent=total>0?value/total:0;
     const percentage=Math.max(0,Math.min(100,percent*100));
     return <div className={styles.serviceRankingItem} key={index}>
-      <div className={styles.serviceRankingHeading}><span>{String(index+1).padStart(2,"0")}</span><strong>{item.name}</strong><b>{financial?money.format(value):value}</b></div>
+      <div className={styles.serviceRankingHeading}><span title={financial?(pt?"Quantidade de agendamentos concluídos":"Completed appointment count"):undefined}>{String(financial?item.count:index+1).padStart(2,"0")}</span><strong>{item.name}</strong><b>{financial?money.format(value):value}</b></div>
       <div className={styles.popularTrack} style={financial?{background:"rgba(16,185,129,.14)"}:undefined} role="progressbar" aria-label={item.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percentage)}><span style={{width:`${percentage}%`,...(financial?{background:"#10b981"}:{})}}/></div>
       <small>{new Intl.NumberFormat(pt?"pt-BR":"en-US",{style:"percent",maximumFractionDigits:1}).format(percent)} {financial?(pt?"do valor concluído":"of completed value"):(pt?"dos serviços contabilizados":"of recorded services")}</small>
     </div>;
