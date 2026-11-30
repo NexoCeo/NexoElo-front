@@ -144,6 +144,7 @@ function StatusDonut<K extends string>({title,icon,rows,total,centerLabel,pt,ava
 export default function AnaliseDados() {
   const { theme } = useTheme();
   const { t, lang } = useLanguage();
+  const pt = lang === "pt";
   const { showNotification } = useNotification();
   const { usuario } = useUser();
   const location = useLocation();
@@ -315,7 +316,6 @@ export default function AnaliseDados() {
     "--analysis-primary": theme.colors.primary,
   } as CSSProperties;
 
-  const pt = lang === "pt";
   const tabs = [
     { id: "overview", label: pt ? "Visão geral" : "Overview" },
     { id: "customers", label: pt ? "Clientes" : "Customers" },
