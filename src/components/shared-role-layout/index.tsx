@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { FaHome, FaCalendarAlt, FaTools, FaUsers, FaThLarge, FaChartBar, FaClock, FaChartLine, FaWhatsapp, FaCreditCard, FaTimes, FaCog, FaChevronDown, FaChevronUp } from "react-icons/fa";
+import { FaHome, FaCalendarAlt, FaTools, FaUsers, FaThLarge, FaChartBar, FaClock, FaChartLine, FaWhatsapp, FaCreditCard, FaTimes, FaCog, FaChevronDown, FaChevronUp, FaBullhorn } from "react-icons/fa";
 import { useUser } from "@/context/UserContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { getRoleBasePath } from "@/routes/role-paths";
@@ -16,11 +16,12 @@ interface SharedRoleLayoutProps {
 
 function MobileNavigation() {
   const { usuario } = useUser();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const location = useLocation();
   const base = getRoleBasePath(usuario?.Papel);
   const manager = usuario?.Papel === "EMPRESA" || usuario?.Papel === "AUTONOMO";
   const [moreOpen, setMoreOpen] = useState(false);
+  const [whatsappExpanded,setWhatsappExpanded] = useState<boolean|undefined>(undefined);
   const [expandedGroup, setExpandedGroup] = useState<string | null | undefined>(undefined);
   const [access, setAccess] = useState({ reports: false, analytics: false, whatsapp: false });
   const menuRef = useRef<HTMLDivElement>(null);
@@ -28,6 +29,7 @@ function MobileNavigation() {
   useEffect(() => {
     setMoreOpen(false);
     setExpandedGroup(undefined);
+    setWhatsappExpanded(undefined);
   }, [location.pathname]);
   useEffect(() => {
     if (!manager) return;
@@ -87,7 +89,13 @@ function MobileNavigation() {
               {group.icon}<span style={{flex:1}}>{group.label}</span>{expanded ? <FaChevronUp aria-hidden="true"/> : <FaChevronDown aria-hidden="true"/>}
             </button>
             {expanded && <div id={`mobile-more-${group.id}`} style={{margin:"2px 0 5px 19px",paddingLeft:8,borderLeft:"1px solid var(--theme-bottom)",display:"grid",gap:2}}>
-              {group.children.map(item => <NavLink key={item.to} to={item.to} className={({isActive}) => `${styles.mobileMoreLink} ${isActive ? styles.mobileMoreActive : ""}`} style={{minHeight:36,padding:"7px 10px",fontSize:12,boxSizing:"border-box"}} onClick={() => setMoreOpen(false)}>{item.icon}<span>{item.label}</span></NavLink>)}
+              {group.children.map(item => item.to.endsWith("/whatsapp-business") ? <div key={item.to}>
+                <button type="button" className={styles.mobileMoreLink} style={{width:"100%",minHeight:36,padding:"7px 10px",fontSize:12,boxSizing:"border-box",border:0,background:"transparent",fontFamily:"inherit",textAlign:"left",cursor:"pointer"}} aria-expanded={whatsappExpanded ?? isCurrent(item.to)} onClick={()=>setWhatsappExpanded(!(whatsappExpanded ?? isCurrent(item.to)))}>{item.icon}<span style={{flex:1}}>{item.label}</span>{(whatsappExpanded ?? isCurrent(item.to))?<FaChevronUp/>:<FaChevronDown/>}</button>
+                {(whatsappExpanded ?? isCurrent(item.to)) && <div style={{margin:"2px 0 4px 10px",paddingLeft:5,borderLeft:"1px solid var(--theme-bottom)",display:"grid",gap:2,minWidth:0}}>
+                  <NavLink to={item.to} end className={({isActive})=>`${styles.mobileMoreLink} ${isActive?styles.mobileMoreActive:""}`} style={{minHeight:36,padding:"7px 8px",fontSize:12}} onClick={()=>setMoreOpen(false)}><FaWhatsapp/><span>{lang==="pt"?"Visão geral":"Overview"}</span></NavLink>
+                  <NavLink to={item.to+"/automacoes-marketing"} className={({isActive})=>`${styles.mobileMoreLink} ${isActive?styles.mobileMoreActive:""}`} style={{minHeight:36,padding:"7px 8px",fontSize:12}} onClick={()=>setMoreOpen(false)}><FaBullhorn/><span style={{minWidth:0,whiteSpace:"normal"}}>{t("analytics.marketing")}</span></NavLink>
+                </div>}
+              </div> : <NavLink key={item.to} to={item.to} className={({isActive}) => `${styles.mobileMoreLink} ${isActive ? styles.mobileMoreActive : ""}`} style={{minHeight:36,padding:"7px 10px",fontSize:12,boxSizing:"border-box"}} onClick={() => setMoreOpen(false)}>{item.icon}<span>{item.label}</span></NavLink>)}
             </div>}
           </div>;
         })}
