@@ -26,6 +26,7 @@ import {
   gerarRelatorioPdf,
   nomeArquivoRelatorio,
   type TipoRelatorio,
+  type PeriodoRelatorio,
 } from "@/services/relatorio-service";
 import styles from "./style.module.css";
 import { useLanguage } from "@/context/LanguageContext";
@@ -68,6 +69,17 @@ const relatorios: RelatorioConfig[] = [
   },
 ];
 
+const novosRelatorios = [["comparativo-financeiro","Comparativo financeiro","Financial comparison","Compare a receita com o período anterior.","Compare revenue with the previous period.","financeiro"],["recorrencia-clientes","Recorrência de clientes","Customer recurrence","Clientes novos, recorrentes e sem retorno.","New, returning and inactive customers.","servicos"],["clientes-sem-retorno","Clientes sem retorno","Customers without return","Clientes atendidos anteriormente que não retornaram.","Previously served customers without a return.","servicos"],["perdas-financeiras","Perdas financeiras","Canceled service value","Valores brutos associados aos cancelamentos.","Gross value of canceled services.","financeiro"],["projecao-faturamento","Projeção de faturamento","Revenue projection","Estimativa baseada nos agendamentos futuros.","Estimate based on future bookings.","financeiro"],["ranking-clientes","Ranking de clientes","Customer ranking","Quantidade de atendimentos e valor por cliente.","Appointments and revenue by customer.","servicos"],["faturamento-servico","Faturamento por serviço","Revenue by service","Receita dos serviços concluídos.","Revenue from completed services.","financeiro"],["horarios-demanda","Horários de maior demanda","Peak demand","Distribuição dos agendamentos por dia e hora.","Appointments by weekday and hour.","agenda"],["desempenho-geral","Desempenho geral","Business performance","Indicadores financeiros, operacionais e de clientes.","Financial, operational and customer indicators.","agenda"],["nexo-insights","Nexo Insights","Nexo Insights","Oportunidades e alertas com base nos registros.","Opportunities and alerts based on records.","servicos"],["situacao-pagamentos","Situação dos pagamentos","Payment status","Pagamentos registrados por situação.","Recorded payments by status.","financeiro"]] as const;
+
+function dataLocal(date:Date) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`; }
+function periodoRapido(tipo:string, ano:number):PeriodoRelatorio {
+  const fim=new Date(); const inicio=new Date(fim);
+  if(tipo==="annual") return {inicio:`${ano}-01-01`,fim:`${ano}-12-31`};
+  if(tipo==="week") inicio.setDate(inicio.getDate()-6);
+  else if(tipo!=="today"){const dia=inicio.getDate();inicio.setDate(1);inicio.setMonth(inicio.getMonth()-Number(tipo));inicio.setDate(Math.min(dia,new Date(inicio.getFullYear(),inicio.getMonth()+1,0).getDate()));inicio.setDate(inicio.getDate()+1);}
+  return {inicio:dataLocal(inicio),fim:dataLocal(fim)};
+}
+
 function mesAtual() {
   const agora = new Date();
   return `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}`;
@@ -90,6 +102,9 @@ export default function Relatorios() {
   const { usuario } = useUser();
   const { showNotification } = useNotification();
   const [periodo, setPeriodo] = useState(mesAtual);
+  const [modoPeriodo,setModoPeriodo]=useState("month");
+  const [datas,setDatas]=useState<PeriodoRelatorio>(()=>periodoRapido("today",new Date().getFullYear()));
+  const [categoria,setCategoria]=useState("all");
   const [pickerAberto, setPickerAberto] = useState(false);
   const [anoVisivel, setAnoVisivel] = useState(() => new Date().getFullYear());
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -102,16 +117,18 @@ export default function Relatorios() {
   const [loadingAction, setLoadingAction] = useState("");
   const [error, setError] = useState("");
 
-  const relatoriosTraduzidos = relatorios.map((item, index) => ({...item,
+  const relatoriosTraduzidos = [...relatorios.map((item, index) => ({...item,
     titulo: [t("reports.financial"), t("reports.services"), t("reports.monthly")][index],
     descricao: [t("reports.financialDesc"), t("reports.servicesDesc"), t("reports.monthlyDesc")][index],
     observacao: [t("reports.financialNote"), t("reports.servicesNote"), t("reports.monthlyNote")][index],
-  }));
+  })),...novosRelatorios.map(([tipo,pt,en,descPt,descEn,tom]):RelatorioConfig=>({tipo,titulo:lang==="pt"?pt:en,descricao:lang==="pt"?descPt:descEn,observacao:lang==="pt"?"Dados do período selecionado":"Selected period data",tom,icone:tom==="financeiro"?<FaFileInvoiceDollar/>:tom==="agenda"?<FaCalendarAlt/>:<FaChartBar/>}))].filter(r=>categoria==="all"||r.tom===categoria);
 
   const [ano, mes] = useMemo(
     () => periodo.split("-").map((value) => Number(value)),
     [periodo],
   );
+  const intervalo = modoPeriodo==="month"?undefined:modoPeriodo==="custom"?datas:periodoRapido(modoPeriodo,ano);
+  const periodoValido = !intervalo || Boolean(intervalo.inicio && intervalo.fim && intervalo.inicio<=intervalo.fim && (Date.parse(intervalo.fim)-Date.parse(intervalo.inicio))/86400000<=731);
   useEffect(() => {
     if (!pickerAberto) return;
     const fechar = (event: PointerEvent) => {
@@ -168,7 +185,7 @@ export default function Relatorios() {
     setLoadingAction(`${relatorio.tipo}:preview`);
 
     try {
-      const arquivo = await gerarRelatorioPdf(relatorio.tipo, ano, mes, lang);
+      const arquivo = await gerarRelatorioPdf(relatorio.tipo, ano, mes, lang, intervalo);
       setPdfBlob(arquivo);
       showNotification({
         type: "success",
@@ -189,8 +206,8 @@ export default function Relatorios() {
     setLoadingAction(`${relatorio.tipo}:download`);
 
     try {
-      const arquivo = await gerarRelatorioPdf(relatorio.tipo, ano, mes, lang);
-      baixarBlob(arquivo, nomeArquivoRelatorio(relatorio.tipo, ano, mes));
+      const arquivo = await gerarRelatorioPdf(relatorio.tipo, ano, mes, lang, intervalo);
+      baixarBlob(arquivo, nomeArquivoRelatorio(relatorio.tipo, ano, mes, intervalo));
       showNotification({
         type: "success",
         title: t("reports.downloadStarted"),
@@ -212,7 +229,7 @@ export default function Relatorios() {
 
     baixarBlob(
       pdfBlob,
-      nomeArquivoRelatorio(relatorioAtivo.tipo, ano, mes),
+      nomeArquivoRelatorio(relatorioAtivo.tipo, ano, mes, intervalo),
     );
     showNotification({
       type: "success",
@@ -242,7 +259,15 @@ export default function Relatorios() {
   return (
     <main className={styles.container} style={pageStyle}>
       <section className={styles.pageHeader}>
-        <div className={styles.periodField} ref={pickerRef}>
+        <div className={styles.reportFilters}>
+          <label className={styles.periodField}>{lang==="pt"?"Período":"Period"}
+            <select className={styles.periodControl} value={modoPeriodo} onChange={e=>{setModoPeriodo(e.target.value);setPickerAberto(false);}} disabled={Boolean(loadingAction)}>
+              {([["month","Mês de referência","Reference month"],["today","Hoje","Today"],["week","Últimos 7 dias","Last 7 days"],["3","Últimos 3 meses","Last 3 months"],["6","Últimos 6 meses","Last 6 months"],["12","Últimos 12 meses","Last 12 months"],["24","Últimos 24 meses","Last 24 months"],["annual","Anual","Annual"],["custom","Personalizado","Custom"]] as const).map(([v,pt,en])=><option key={v} value={v}>{lang==="pt"?pt:en}</option>)}
+            </select>
+          </label>
+          {modoPeriodo==="annual"&&<label className={styles.periodField}>{lang==="pt"?"Ano":"Year"}<select className={styles.periodControl} value={ano} onChange={e=>setPeriodo(e.target.value+"-01")}>{Array.from({length:31},(_,i)=>new Date().getFullYear()-i).map(y=><option key={y}>{y}</option>)}</select></label>}
+          {modoPeriodo==="custom"&&<div className={styles.dateRange}><label>{lang==="pt"?"Início":"Start"}<input className={styles.periodControl} type="date" value={datas.inicio} onChange={e=>setDatas({...datas,inicio:e.target.value})}/></label><label>{lang==="pt"?"Fim":"End"}<input className={styles.periodControl} type="date" value={datas.fim} onChange={e=>setDatas({...datas,fim:e.target.value})}/></label></div>}
+        {modoPeriodo==="month"&&<div className={styles.periodField} ref={pickerRef}>
           <span>{t("reports.reference")}</span>
           <button type="button" className={styles.periodControl} aria-haspopup="dialog"
             aria-expanded={pickerAberto} onClick={() => {
@@ -276,10 +301,10 @@ export default function Relatorios() {
               }}>{lang === "pt" ? "Este mês" : "This month"}</button>
             </div>
           )}
+        </div>}
+        <label className={styles.periodField}>{lang==="pt"?"Categoria":"Category"}<select className={styles.periodControl} value={categoria} onChange={e=>setCategoria(e.target.value)}>{[["all","Todas","All"],["financeiro","Financeiro","Financial"],["servicos","Clientes e serviços","Customers and services"],["agenda","Operacional e gerencial","Operations and management"]].map(([v,pt,en])=><option value={v} key={v}>{lang==="pt"?pt:en}</option>)}</select></label>
         </div>
       </section>
-
-      
 
       <section className={styles.reportGrid} aria-label={t("reports.available")}>
         {relatoriosTraduzidos.map((relatorio) => {
@@ -296,7 +321,7 @@ export default function Relatorios() {
                 <span className={styles.pdfBadge}>PDF</span>
               </header>
               <div className={styles.cardContent}>
-                <h2>{relatorio.titulo}</h2>
+                <h2>{relatorio.tipo==="agenda-mensal"&&intervalo?(lang==="pt"?"Agenda do período":"Calendar by period"):relatorio.titulo}</h2>
                 <p>{relatorio.descricao}</p>
                 <small>{relatorio.observacao}</small>
               </div>
@@ -305,7 +330,7 @@ export default function Relatorios() {
                   type="button"
                   className={styles.previewButton}
                   onClick={() => visualizarRelatorio(relatorio)}
-                  disabled={Boolean(loadingAction)}
+                  disabled={Boolean(loadingAction)||!periodoValido}
                 >
                   <FaEye aria-hidden="true" />
                   {previewLoading ? t("reports.generating") : t("reports.preview")}
@@ -314,7 +339,7 @@ export default function Relatorios() {
                   type="button"
                   className={styles.downloadButton}
                   onClick={() => baixarRelatorio(relatorio)}
-                  disabled={Boolean(loadingAction)}
+                  disabled={Boolean(loadingAction)||!periodoValido}
                   aria-label={`Baixar ${relatorio.titulo}`}
                   title={t("reports.download")}
                 >
@@ -376,7 +401,7 @@ export default function Relatorios() {
               {loadingAction ? (
                 <div className={styles.previewFeedback}>
                   <span className={styles.spinner} aria-hidden="true" />
-                  <p>{t("reports.generatingPdf")}</p>
+
                 </div>
               ) : error ? (
                 <div className={styles.previewFeedback}>
@@ -389,7 +414,7 @@ export default function Relatorios() {
                   fallback={(
                     <div className={styles.previewFeedback} role="status">
                       <span className={styles.spinner} aria-hidden="true" />
-                      <p>{t("reports.preparing")}</p>
+
                     </div>
                   )}
                 >
