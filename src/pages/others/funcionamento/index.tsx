@@ -231,7 +231,7 @@ export default function Funcionamento() {
   const [saving, setSaving] = useState(false);
   const [editingBreakIndex,setEditingBreakIndex] = useState<number|null>(null);
   const [breakDraft,setBreakDraft] = useState<FuncionamentoIntervalo|null>(null);
-  const [savingBlock,setSavingBlock] = useState<ConfigBlock|null>(null);
+  const [pendingSave,setPendingSave] = useState<{block:ConfigBlock; breaks?:FuncionamentoIntervalo[]; custom?:boolean}|null>(null);
   const [expandedBlock,setExpandedBlock] = useState<ConfigBlock|null>(null);
   const [savedSnapshot,setSavedSnapshot] = useState<FuncionamentoConfig|null>(null);
   const [customOwner,setCustomOwner] = useState<"availability"|"custom">("custom");
@@ -301,7 +301,7 @@ export default function Funcionamento() {
         setSavedMode(mode);
     } catch { /* preserve settings while offline */ }
   }, {
-    enabled: Boolean(usuarioId) && !saving && !customModalOpen &&
+    enabled: Boolean(usuarioId) && !saving && !customModalOpen && !pendingSave && !breakDraft &&
       (config === null || (JSON.stringify(config) === lastSavedConfig.current && availabilityMode === savedMode)),
   });
 
@@ -310,7 +310,8 @@ export default function Funcionamento() {
   }
 
   function chooseAvailabilityMode(mode: "padrao" | "personalizado") {
-    if (!config || saving) return;
+    if (!config || saving || mode===availabilityMode) return;
+    setPendingSave({block:"availability"});
     if (mode === "padrao") {
       setCustomOwner("availability");
       updateConfig({ HorariosPorDia: {} });
@@ -346,9 +347,13 @@ export default function Funcionamento() {
     setCustomModalOpen(false);
   }
 
-  async function confirmCustomModal() {
+  function confirmCustomModal() {
     if(saving || !config) return;
-    if (!(await handleSubmit("availability", undefined, true))) return;
+    if(JSON.stringify(config.HorariosPorDia)===JSON.stringify(customModalSnapshot.current?.horarios)){closeCustomModal();return;}
+    setPendingSave({block:"availability",custom:true});
+  }
+
+  function finishCustomModal() {
     setAvailabilityMode("personalizado");
     setCustomOwner("availability");
     customModalSnapshot.current=null;
@@ -368,6 +373,7 @@ export default function Funcionamento() {
       return result;
     }, {} as Record<DiaFuncionamentoKey, boolean>);
     updateConfig(selection);
+    setPendingSave({block:"days"});
   }
 
   function personalizarDia(dia: DiaFuncionamentoKey) {
@@ -480,12 +486,12 @@ export default function Funcionamento() {
       showNotification({type:"warning",title:t("hours.noAvailabilityTitle"),message:t("hours.noAvailability")});
       return;
     }
-    if(await handleSubmit("breaks",candidate.Intervalos)) setBreakDraft(null);
+    setPendingSave({block:"breaks",breaks:candidate.Intervalos});
   }
 
   async function removeIntervalo(index:number) {
     if (!config || saving) return;
-    await handleSubmit("breaks",config.Intervalos.filter((_,currentIndex)=>currentIndex!==index));
+    setPendingSave({block:"breaks",breaks:config.Intervalos.filter((_,currentIndex)=>currentIndex!==index)});
   }
 
   async function handleSubmit(block:ConfigBlock, nextBreaks?:FuncionamentoIntervalo[], fromCustomModal=false):Promise<boolean> {
@@ -565,7 +571,6 @@ export default function Funcionamento() {
 
     try {
       setSaving(true);
-      setSavingBlock(block);
       const savedConfig = await salvarFuncionamento(usuarioId, candidate);
       if ((block==="availability" || block==="custom") && savedConfig.ModoFuncionamento !== candidate.ModoFuncionamento) throw new Error("O servidor não confirmou o modo de funcionamento.");
       if ((block==="availability" || block==="custom") && DIAS.some(d=>candidate[d.key] && candidate.HorariosPorDia?.[d.key] && ((savedConfig.HorariosPorDia?.[d.key]?.Inicio ?? savedConfig.HorarioAbertura) !== candidate.HorariosPorDia[d.key]?.Inicio || (savedConfig.HorariosPorDia?.[d.key]?.Fim ?? savedConfig.HorarioFechamento) !== candidate.HorariosPorDia[d.key]?.Fim))) throw new Error("O servidor não confirmou os horários personalizados.");
@@ -601,21 +606,33 @@ export default function Funcionamento() {
       return false;
     } finally {
       setSaving(false);
-      setSavingBlock(null);
     }
   }
 
-  const isDirty = (block:ConfigBlock) => {
-    if(!config)return false;
-    if(block==="availability" && availabilityMode!==savedMode)return true;
-    if((block==="availability"||block==="custom") && block!==customOwner)return false;
-    return JSON.stringify(blockPatch(block,config))!==JSON.stringify(blockPatch(block,savedSnapshot??criarFuncionamentoPadrao(usuarioId)));
-  };
-  const saveAction = (block:ConfigBlock) => <div style={{minHeight:48,marginTop:14,display:"flex",justifyContent:"flex-end"}}>
-    <button type="button" className={styles.saveButton} onClick={()=>void handleSubmit(block)} disabled={saving||!isDirty(block)} style={{visibility:isDirty(block)||savingBlock===block?"visible":"hidden",backgroundColor:theme.colors.primary,color:theme.colors.onPrimary,minWidth:0,width:"100%"}}>
-      <FaSave aria-hidden="true"/> {savingBlock===block?t("profile.saving"):t("hours.save")}
-    </button>
-  </div>;
+  function cancelPendingSave() {
+    if(saving || !pendingSave) return;
+    if(pendingSave.custom) closeCustomModal();
+    else if(pendingSave.block==="breaks") setBreakDraft(null);
+    else {
+      const baseline=savedSnapshot??criarFuncionamentoPadrao(usuarioId);
+      updateConfig(blockPatch(pendingSave.block,baseline));
+      if(pendingSave.block==="availability"){setAvailabilityMode(savedMode);setCustomOwner("availability");}
+    }
+    setPendingSave(null);
+  }
+  async function confirmPendingSave() {
+    if(saving || !pendingSave)return;
+    const request=pendingSave;
+    if(await handleSubmit(request.block,request.breaks,request.custom)){
+      if(request.custom)finishCustomModal();
+      if(request.block==="breaks")setBreakDraft(null);
+      setPendingSave(null);
+    } else {
+      // Preserve the editor on failure so the user can correct the draft.
+      if(request.custom || breakDraft)setPendingSave(null);
+      else cancelPendingSave();
+    }
+  }
 
   return (
     <main className={styles.container} style={{ backgroundColor: theme.colors.background }}>
@@ -642,7 +659,7 @@ export default function Funcionamento() {
                     <span><strong>Horários personalizados</strong><small>Personalize apenas os dias com horários diferentes</small></span>
                   </button>
                 </div>
-                  {saveAction("availability")}
+
 
                 </div>
               </details>
@@ -679,7 +696,7 @@ export default function Funcionamento() {
                   <div className={styles.schedulePreview}>
                     {diasSelecionados.map(dia => <div key={dia.key}><span>{[t("hours.day0"),t("hours.day1"),t("hours.day2"),t("hours.day3"),t("hours.day4"),t("hours.day5"),t("hours.day6")][DIAS.findIndex(d=>d.key===dia.key)]}</span><strong>{horariosPorDia[dia.key]?.Inicio ?? config.HorarioAbertura} – {horariosPorDia[dia.key]?.Fim ?? config.HorarioFechamento}</strong></div>)}
                   </div>
-                  {saveAction("days")}
+
 
                 </div>
               </details>
@@ -696,15 +713,15 @@ export default function Funcionamento() {
                 <div className={styles.timeRange}>
                   <label style={{ color: theme.colors.text }}>
                     {t("hours.open")}
-                    <TimeDropdown label={t("hours.open")} value={config.HorarioAbertura} onChange={value=>updateConfig({HorarioAbertura:value})}/>
+                    <TimeDropdown label={t("hours.open")} value={config.HorarioAbertura} onChange={value=>{if(value!==config.HorarioAbertura){updateConfig({HorarioAbertura:value});setPendingSave({block:"times"});}}}/>
                   </label>
                   <FaArrowRight className={styles.timeArrow} aria-hidden="true" />
                   <label style={{ color: theme.colors.text }}>
                     {t("hours.end")}
-                    <TimeDropdown label={t("hours.end")} value={config.HorarioFechamento} onChange={value=>updateConfig({HorarioFechamento:value})}/>
+                    <TimeDropdown label={t("hours.end")} value={config.HorarioFechamento} onChange={value=>{if(value!==config.HorarioFechamento){updateConfig({HorarioFechamento:value});setPendingSave({block:"times"});}}}/>
                   </label>
                 </div>
-                  {saveAction("times")}
+
 
                 </div>
               </details>
@@ -744,7 +761,7 @@ export default function Funcionamento() {
 
         
       </div>
-      {customModalOpen && config && createPortal(
+      {customModalOpen && !pendingSave && config && createPortal(
         <Modal open busy={saving} title="Horários personalizados" onClose={closeCustomModal} actions={<>
           <button type="button" className={styles.addButton} disabled={saving} onClick={closeCustomModal}>{t("common.cancel")}</button>
           <button type="button" className={styles.saveButton} style={{backgroundColor:theme.colors.primary,color:theme.colors.onPrimary,minWidth:0}} disabled={saving} onClick={confirmCustomModal}><FaSave aria-hidden="true"/> Aplicar alterações</button>
@@ -797,7 +814,7 @@ export default function Funcionamento() {
                 </div>
           </div>
         </Modal>,document.body)}
-      {breakDraft && config && createPortal(<Modal open busy={saving} title={editingBreakIndex===null?t("hours.breakAdd"):"Editar pausa"} onClose={()=>setBreakDraft(null)} actions={<><button type="button" className={styles.addButton} disabled={saving} onClick={()=>setBreakDraft(null)}>{t("common.cancel")}</button><button type="button" className={styles.saveButton} style={{backgroundColor:theme.colors.primary,color:theme.colors.onPrimary,minWidth:0}} disabled={saving} onClick={confirmBreak}>{editingBreakIndex===null?<FaPlus aria-hidden="true"/>:<FaSave aria-hidden="true"/>}{editingBreakIndex===null?t("hours.breakAdd"):"Salvar alterações"}</button></>}>
+      {breakDraft && !pendingSave && config && createPortal(<Modal open busy={saving} title={editingBreakIndex===null?t("hours.breakAdd"):"Editar pausa"} onClose={()=>setBreakDraft(null)} actions={<><button type="button" className={styles.addButton} disabled={saving} onClick={()=>setBreakDraft(null)}>{t("common.cancel")}</button><button type="button" className={styles.saveButton} style={{backgroundColor:theme.colors.primary,color:theme.colors.onPrimary,minWidth:0}} disabled={saving} onClick={confirmBreak}>{editingBreakIndex===null?<FaPlus aria-hidden="true"/>:<FaSave aria-hidden="true"/>}{editingBreakIndex===null?t("hours.breakAdd"):"Salvar alterações"}</button></>}>
         <label className={styles.breakTypeField}>Tipo de intervalo
           <select value={breakDraft.Tipo??"OUTRO"} onChange={event=>setBreakDraft(previous=>previous?{...previous,Tipo:event.target.value as TipoPausa}:null)}>
             {BREAK_TYPES.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
@@ -808,6 +825,7 @@ export default function Funcionamento() {
           <label>{t("hours.finish")}<TimeDropdown label={t("hours.finish")} value={breakDraft.Fim} min={config.HorarioAbertura} max={config.HorarioFechamento} onChange={value=>setBreakDraft(previous=>previous?{...previous,Fim:value}:null)}/></label>
         </div>
       </Modal>,document.body)}
+      {pendingSave && createPortal(<Modal open busy={saving} title="Confirmar alteração" onClose={cancelPendingSave} actions={<><button type="button" className={styles.addButton} disabled={saving} onClick={cancelPendingSave}>Cancelar</button><button type="button" className={styles.saveButton} style={{backgroundColor:theme.colors.primary,color:theme.colors.onPrimary,minWidth:0}} disabled={saving} onClick={confirmPendingSave}><FaSave aria-hidden="true"/> Salvar</button></>}><p>Deseja salvar esta alteração?</p></Modal>,document.body)}
     </main>
   );
 }
