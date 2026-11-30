@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import PeriodFilter,{usePeriodFilter,dataLocal} from "@/components/period-filter";
 import { useLocation, useNavigate } from "react-router-dom";
 import api from "@/services/api";
@@ -58,6 +59,35 @@ function MetricsLineChart({label,points,resetKey,showAllLabels=false}:{label:str
     </div>
     <div className={styles.lineLabels}>{labelIndices.map(i=>points[i]&&<span key={i}>{points[i].label}</span>)}</div>
   </div>;
+}
+
+function StatusDonut<K extends string>({title,icon,rows,total,centerLabel,pt,available=true,busy=false,onSelect}:{title:string;icon:ReactNode;rows:{key:K;label:string;count:number;color:string;percent?:number}[];total:number;centerLabel:string;pt:boolean;available?:boolean;busy?:boolean;onSelect?:(key:K)=>void}) {
+  let offset=0;
+  const segments=rows.map(row=>{const start=offset;offset+=total?100*row.count/total:0;return {...row,start,end:offset};});
+  const background=available&&total?`conic-gradient(${segments.map(row=>`${row.color} ${row.start}% ${row.end}%`).join(", ")})`:"var(--analysis-border)";
+  return <section className={`${styles.dashboardPanel} ${styles.customerProfile}`} style={{marginBottom:16}}>
+    <h2>{icon}{title}</h2>
+    <div aria-busy={busy} aria-live="polite">
+      <div className={styles.customerProfileChart} style={{display:"grid",gridTemplateColumns:"minmax(0, 1fr) minmax(0, 1.2fr)",alignItems:"center",gap:"clamp(8px, 3vw, 28px)",maxWidth:560,margin:"12px auto 0"}}>
+        <div className={styles.customerDonut} role="group" aria-label={available?rows.map(row=>row.label+": "+row.count).join(", "):pt?"Dados ainda indisponíveis":"Data not available yet"} style={{position:"relative",width:"100%",maxWidth:190,aspectRatio:"1",justifySelf:"center",borderRadius:"50%",background}}>
+          {available&&onSelect&&total>0&&<svg viewBox="0 0 100 100" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible"}} aria-label={title}>
+            {segments.map(row=>{const fraction=row.count/total;if(!fraction)return null;return <circle key={row.key} cx="50" cy="50" r="40.5" fill="none" stroke={row.color} strokeWidth="19" pathLength="100" strokeDasharray={fraction===1?"100 0":`${fraction*100} ${100-fraction*100}`} strokeDashoffset={-row.start} transform="rotate(-90 50 50)" role="button" tabIndex={0} aria-label={row.label+": "+row.count} style={{cursor:"pointer",pointerEvents:"stroke"}} onClick={()=>onSelect(row.key)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();onSelect(row.key);}}}/>;})}
+          </svg>}
+          <div style={{position:"absolute",pointerEvents:"none",inset:"19%",borderRadius:"50%",background:"var(--analysis-panel)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",textAlign:"center"}}>
+            <strong style={{fontSize:"clamp(20px, 5vw, 32px)",lineHeight:1.1,fontVariantNumeric:"tabular-nums"}}>{available?total:"—"}</strong>
+            <span style={{fontSize:11,color:"var(--analysis-muted)"}}>{centerLabel}</span>
+          </div>
+        </div>
+        <div style={{display:"grid",gap:12,minWidth:0}}>
+          {rows.map(row=><div key={row.key} role={onSelect?"button":undefined} tabIndex={onSelect?0:undefined} onClick={()=>onSelect?.(row.key)} onKeyDown={event=>{if(onSelect&&(event.key==="Enter"||event.key===" ")){event.preventDefault();onSelect(row.key);}}} style={{display:"grid",gridTemplateColumns:"10px minmax(0,1fr) auto",alignItems:"center",gap:7,fontSize:"clamp(10px, 2.9vw, 13px)",cursor:onSelect?"pointer":"default"}}>
+            <span aria-hidden="true" style={{width:10,height:10,borderRadius:"50%",background:row.color}}/>
+            <span style={{overflowWrap:"anywhere"}}>{row.label}</span>
+            <strong style={{textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{available?row.count:"—"}<small style={{display:"block",color:"var(--analysis-muted)",fontWeight:400}}>{available?(row.percent??(total?100*row.count/total:0)).toLocaleString(pt?"pt-BR":"en-US",{maximumFractionDigits:1})+"%":"—"}</small></strong>
+          </div>)}
+        </div>
+      </div>
+    </div>
+  </section>;
 }
 
 export default function AnaliseDados() {
@@ -336,9 +366,6 @@ export default function AnaliseDados() {
     { key:"inactive" as const, label: pt ? "Não recorrentes" : "Non-returning", count: customerSegments.inactive, color: "#f59e0b" },
   ];
   const selectedSegment = segmentRows.find(row => row.key === segmentDetail);
-  const segmentTotal = customerSegments.total;
-  const recurringEnd = segmentTotal ? 100 * customerSegments.recurring / segmentTotal : 0;
-  const freshEnd = segmentTotal ? 100 * (customerSegments.recurring + customerSegments.fresh) / segmentTotal : 0;
   // Um agendamento pode envolver varios profissionais. Os totais de agendamentos
   // contam IDs unicos; os rankings contam uma participacao por profissional e ID.
   const team = new Map<number, { name: string; count: number; completed: number; appointments: Agendamento[] }>();
@@ -445,34 +472,7 @@ export default function AnaliseDados() {
     {activeTab === "customers" && <>
       <section className={styles.dashboardMetrics}>{metric(pt ? "Clientes atendidos" : "Customers served", distinctCustomers, <FaUsers />)}{metric(pt ? "Clientes recorrentes" : "Returning customers", recurrence ? recurrence.recurring : "—")}{metric(pt ? "Atendimentos concluídos" : "Completed appointments", concludedHistory.length)}{metric(pt ? "Valor por cliente" : "Value per customer", dashboardMoney(distinctCustomers ? recordedRevenue / distinctCustomers : 0))}</section>
       <div className={styles.customerLayout}>
-      <section className={`${styles.dashboardPanel} ${styles.customerProfile}`} style={{marginBottom:16}}>
-        <h2><FaUsers aria-hidden="true"/>{pt ? "Perfil dos clientes" : "Customer profile"}</h2>
-        <div aria-busy={!recurrence && !recurrenceError} aria-live="polite">
-        <div className={styles.customerProfileChart} style={{display:"grid",gridTemplateColumns:"minmax(0, 1fr) minmax(0, 1.2fr)",alignItems:"center",gap:"clamp(8px, 3vw, 28px)",maxWidth:560,margin:"12px auto 0"}}>
-          <div className={styles.customerDonut} role="group" aria-label={recurrence ? segmentRows.map(row => row.label + ": " + row.count).join(", ") : (pt ? "Dados ainda indisponíveis" : "Data not available yet")} style={{position:"relative",width:"100%",maxWidth:190,aspectRatio:"1",justifySelf:"center",borderRadius:"50%",background:!recurrence ? "var(--analysis-border)" : segmentTotal ? `conic-gradient(${segmentRows[0].color} 0% ${recurringEnd}%, ${segmentRows[1].color} ${recurringEnd}% ${freshEnd}%, ${segmentRows[2].color} ${freshEnd}% 100%)` : "var(--analysis-border)"}}>
-            {recurrence?.clients && segmentTotal > 0 && <svg viewBox="0 0 100 100" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible"}} aria-label={pt?"Categorias de clientes":"Customer segments"}>
-              {segmentRows.map((row,index) => {
-                const fraction = row.count / segmentTotal;
-                const offset = [0,recurringEnd,freshEnd][index];
-                if (!fraction) return null;
-                return <circle key={row.key} cx="50" cy="50" r="40.5" fill="none" stroke={row.color} strokeWidth="19" pathLength="100" strokeDasharray={fraction === 1 ? "100 0" : `${fraction*100} ${100-fraction*100}`} strokeDashoffset={-offset} transform="rotate(-90 50 50)" role="button" tabIndex={0} aria-label={row.label + ": " + row.count} style={{cursor:"pointer",pointerEvents:"stroke"}} onClick={()=>setSegmentDetail(row.key)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setSegmentDetail(row.key);}}}/>;
-              })}
-            </svg>}
-            <div style={{position:"absolute",pointerEvents:"none",inset:"19%",borderRadius:"50%",background:"var(--analysis-panel)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",textAlign:"center"}}>
-              <strong style={{fontSize:"clamp(20px, 5vw, 32px)",lineHeight:1.1,fontVariantNumeric:"tabular-nums"}}>{recurrence ? segmentTotal : "—"}</strong>
-              <span style={{fontSize:11,color:"var(--analysis-muted)"}}>{pt ? "Clientes" : "Customers"}</span>
-            </div>
-          </div>
-          <div style={{display:"grid",gap:12,minWidth:0}}>
-            {segmentRows.map(row => <div key={row.label} role={recurrence?.clients?"button":undefined} tabIndex={recurrence?.clients?0:undefined} onClick={()=>{if(recurrence?.clients)setSegmentDetail(row.key);}} onKeyDown={event=>{if(recurrence?.clients&&(event.key==="Enter"||event.key===" ")){event.preventDefault();setSegmentDetail(row.key);}}} style={{display:"grid",gridTemplateColumns:"10px minmax(0,1fr) auto",alignItems:"center",gap:7,fontSize:"clamp(10px, 2.9vw, 13px)",cursor:recurrence?.clients?"pointer":"default"}}>
-              <span aria-hidden="true" style={{width:10,height:10,borderRadius:"50%",background:row.color}}/>
-              <span style={{overflowWrap:"anywhere"}}>{row.label}</span>
-              <strong style={{textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{recurrence ? row.count : "—"}<small style={{display:"block",color:"var(--analysis-muted)",fontWeight:400}}>{recurrence ? ([customerSegments.recurringPercent,customerSegments.freshPercent,customerSegments.inactivePercent][segmentRows.indexOf(row)]).toLocaleString(pt ? "pt-BR" : "en-US",{maximumFractionDigits:1})+"%" : "—"}</small></strong>
-            </div>)}
-          </div>
-        </div>
-        </div>
-      </section>
+      <StatusDonut title={pt?"Perfil dos clientes":"Customer profile"} icon={<FaUsers aria-hidden="true"/>} rows={segmentRows.map((row,index)=>({...row,percent:[customerSegments.recurringPercent,customerSegments.freshPercent,customerSegments.inactivePercent][index]}))} total={customerSegments.total} centerLabel={pt?"Clientes":"Customers"} pt={pt} available={Boolean(recurrence)} busy={!recurrence&&!recurrenceError} onSelect={recurrence?.clients?setSegmentDetail:undefined}/>
       {selectedSegment && recurrence?.clients && createPortal(<Modal open={true} title={selectedSegment.label} onClose={()=>setSegmentDetail(null)}>
         <p style={{color:"var(--theme-text-muted)"}}>{selectedSegment.count} {pt?"clientes":"customers"} · {pt?"Últimos":"Last"} {recurrenceMonths} {pt?"meses":"months"}</p>
         <div style={{display:"grid",gap:10}}>
@@ -531,6 +531,8 @@ export default function AnaliseDados() {
        {metric(pt ? "Taxa de conclusão" : "Completion rate", new Intl.NumberFormat(pt ? "pt-BR" : "en-US",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(metricsHistory.length ? concludedHistory.length / metricsHistory.length : 0), <FaCheckCircle />)}
        {metric(pt ? "Taxa de cancelamento" : "Cancellation rate", new Intl.NumberFormat(pt ? "pt-BR" : "en-US",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(metricsHistory.length ? cancelled.length / metricsHistory.length : 0), <FaRegCalendarTimes />)}
     </section>
+    <StatusDonut title={pt?"Status dos agendamentos":"Appointment status"} icon={<FaCalendarAlt aria-hidden="true"/>} rows={[{key:"scheduled",label:pt?"Agendados":"Scheduled",count:metricsHistory.filter(item=>item.Status?.toUpperCase()==="AGENDADO").length,color:"#3b82f6"},{key:"completed",label:pt?"Concluídos":"Completed",count:concludedHistory.length,color:"#22c55e"},{key:"cancelled",label:pt?"Cancelados":"Cancelled",count:cancelled.length,color:"#fb7185"}]} total={occupied.length+cancelled.length} centerLabel={pt?"Agendamentos":"Appointments"} pt={pt}/>
+
     <div className={styles.dashboardCharts} ref={interactiveChartsRef}>
       <section className={styles.dashboardPanel}>
         <h2><FaCalendarAlt aria-hidden="true" /> Agendamentos no período</h2>
