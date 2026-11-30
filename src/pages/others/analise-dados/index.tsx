@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import api from "@/services/api";
 import { formatPersonName } from "@/context/UserContext";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { FaBullhorn, FaChartLine, FaEnvelope, FaUsers, FaTimes, FaCalendarAlt, FaDollarSign, FaLayerGroup, FaChevronDown, FaChevronRight, FaRegCalendarTimes, FaWallet, FaStar, FaCheckCircle } from "react-icons/fa";
+import { FaChartLine, FaUsers, FaTimes, FaCalendarAlt, FaDollarSign, FaLayerGroup, FaChevronDown, FaChevronRight, FaRegCalendarTimes, FaWallet, FaStar, FaCheckCircle } from "react-icons/fa";
 import { useTheme } from "@/context/ThemeContext";
 import { useUser } from "@/context/UserContext";
 import { listarHistoricoAgendamentos } from "@/services/agendamento-service";
@@ -746,20 +746,7 @@ export default function AnaliseDados() {
         </section>
       </div>}
     </div>}
-    <section className={`${styles.section} ${styles.marketingSection}`}>
-        <div className={styles.sectionHead}>
-          <div className={styles.sectionName}><FaChartLine aria-hidden="true"/><span>{t("analytics.marketing")}</span></div>
-          <p>{t("analytics.marketingDescription")}</p>
-        </div>
-        <div className={styles.comingSoon}><FaBullhorn aria-hidden="true"/><strong>{t("analytics.planning")}</strong>
-          <span>{t("analytics.planningDescription")}</span>
-        </div>
-        <div className={styles.automation}><FaEnvelope aria-hidden="true"/><div><strong>{t("analytics.reminders")}</strong>
-          <span>{t("analytics.remindersDescription")}</span></div><span className={styles.disabled}>{t("analytics.unavailable")}</span></div>
-        <div className={styles.automation}><FaUsers aria-hidden="true"/><div><strong>{t("analytics.reactivation")}</strong>
-          <span>{t("analytics.reactivationDescription")}</span></div><span className={styles.disabled}>Indisponível</span></div>
-        <p className={styles.note}>{t("analytics.noCharges")}</p>
-    </section>
+    
     </>}
   </main>;
 }
