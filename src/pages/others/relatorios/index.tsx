@@ -354,9 +354,11 @@ export default function Relatorios() {
                   className={styles.modalDownload}
                   onClick={baixarRelatorioAtivo}
                   disabled={!pdfBlob}
+                  aria-label={`${t("reports.download")} PDF`}
+                  title={`${t("reports.download")} PDF`}
                 >
                   <FaDownload aria-hidden="true" />
-                  {t("reports.download")} PDF
+                  <span className={styles.modalDownloadLabel}>{t("reports.download")} PDF</span>
                 </button>
                 <button
                   type="button"
