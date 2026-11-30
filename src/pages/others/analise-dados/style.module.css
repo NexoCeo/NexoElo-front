@@ -565,3 +565,9 @@
 .dashboardFilters .filterInput[aria-expanded="true"]>svg:last-child{transform:translateY(-50%) rotate(180deg)}
 .dashboardFilters .filterInput{padding-right:20px}
 .dashboardFilters .filterOptions button{font-size:11px}
+
+/* Professional label outside the control, matching shared period filters. */
+.dashboardFilters .professionalField{display:grid;gap:7px;align-self:end;min-width:190px;max-width:255px;flex:0 1 235px;color:var(--analysis-text);font-size:13px;font-weight:700}
+.dashboardFilters .professionalField .topFilter{box-sizing:border-box;min-width:0;max-width:none;width:100%;min-height:44px;padding:0 10px;border-radius:6px;display:flex;align-items:center}
+.dashboardFilters .professionalField .filterInput{min-height:42px}
+@media(max-width:760px){.dashboardFilters .professionalField{flex:1 1 100%;min-width:0;max-width:none}}
