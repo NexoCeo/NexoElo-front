@@ -60,6 +60,7 @@ export function usePeriodFilter(historyDays?:string[], historyLoading=false) {
   const intervalo = modoPeriodo==="month"?undefined:modoPeriodo==="custom"?{inicio:dataDigitadaParaIso(datas.inicio),fim:dataDigitadaParaIso(datas.fim)}:modoPeriodo==="day"?periodoRapido("today",ano):modoPeriodo==="calendarWeek"?{inicio:semanaSelecionada,fim:semanaSelecionada?semanaFim(semanaSelecionada):""}:periodoRapido(modoPeriodo,ano);
   const temMovimento=(range:PeriodoRelatorio)=>dias.some(d=>d>=range.inicio&&d<=range.fim);
   const anoSelecionado=usuario?.Papel;
+  const initializedUser=useRef<number|undefined>(undefined);
   useEffect(()=>{
     const controller=new AbortController();
     setConsultandoDias(true);setDias([]);
@@ -68,6 +69,8 @@ export function usePeriodFilter(historyDays?:string[], historyLoading=false) {
     (historyDays!==undefined?Promise.resolve(historyDays):obterDiasComMovimento(controller.signal)).then(values=>{
       if(controller.signal.aborted)return;
       setDias(values);
+      if(initializedUser.current===usuario?.Id && initializedUser.current!==undefined)return;
+      initializedUser.current=usuario?.Id;
       if(values.length){setPeriodo(values[0].slice(0,7));setAnoVisivel(Number(values[0].slice(0,4)));setDatas({inicio:values[0].split("-").reverse().join("/"),fim:values[0].split("-").reverse().join("/")});const date=new Date(values[0]+"T12:00:00");date.setDate(date.getDate()-(date.getDay()+6)%7);setSemanaSelecionada(dataLocal(date));}
       setModoPeriodo(values.length?"month":"custom");
     }).catch(()=>{if(!controller.signal.aborted)showNotification({type:"error",title:t("reports.failed"),message:t("reports.error")});}).finally(()=>{if(!controller.signal.aborted)setConsultandoDias(false);});
