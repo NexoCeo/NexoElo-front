@@ -145,10 +145,9 @@ export default function Relatorios() {
     [periodo],
   );
   const semanas=useMemo(()=>[...new Set(dias.map(d=>{const date=new Date(d+"T12:00:00");date.setDate(date.getDate()-(date.getDay()+6)%7);return dataLocal(date);} ))], [dias]);
-  const [diaSelecionado,setDiaSelecionado]=useState("");
   const [semanaSelecionada,setSemanaSelecionada]=useState("");
   const semanaFim=(inicio:string)=>{const date=new Date(inicio+"T12:00:00");date.setDate(date.getDate()+6);return dataLocal(date);};
-  const intervalo = modoPeriodo==="month"?undefined:modoPeriodo==="custom"?{inicio:dataDigitadaParaIso(datas.inicio),fim:dataDigitadaParaIso(datas.fim)}:modoPeriodo==="day"?{inicio:diaSelecionado,fim:diaSelecionado}:modoPeriodo==="calendarWeek"?{inicio:semanaSelecionada,fim:semanaSelecionada?semanaFim(semanaSelecionada):""}:periodoRapido(modoPeriodo,ano);
+  const intervalo = modoPeriodo==="month"?undefined:modoPeriodo==="custom"?{inicio:dataDigitadaParaIso(datas.inicio),fim:dataDigitadaParaIso(datas.fim)}:modoPeriodo==="day"?periodoRapido("today",ano):modoPeriodo==="calendarWeek"?{inicio:semanaSelecionada,fim:semanaSelecionada?semanaFim(semanaSelecionada):""}:periodoRapido(modoPeriodo,ano);
   const temMovimento=(range:PeriodoRelatorio)=>dias.some(d=>d>=range.inicio&&d<=range.fim);
   const anoSelecionado=usuario?.Papel;
   useEffect(()=>{
@@ -158,7 +157,7 @@ export default function Relatorios() {
     obterDiasComMovimento(controller.signal).then(values=>{
       if(controller.signal.aborted)return;
       setDias(values);
-      if(values.length){setPeriodo(values[0].slice(0,7));setAnoVisivel(Number(values[0].slice(0,4)));setDatas({inicio:values[0].split("-").reverse().join("/"),fim:values[0].split("-").reverse().join("/")});setDiaSelecionado(values[0]);const date=new Date(values[0]+"T12:00:00");date.setDate(date.getDate()-(date.getDay()+6)%7);setSemanaSelecionada(dataLocal(date));}
+      if(values.length){setPeriodo(values[0].slice(0,7));setAnoVisivel(Number(values[0].slice(0,4)));setDatas({inicio:values[0].split("-").reverse().join("/"),fim:values[0].split("-").reverse().join("/")});const date=new Date(values[0]+"T12:00:00");date.setDate(date.getDate()-(date.getDay()+6)%7);setSemanaSelecionada(dataLocal(date));}
       setModoPeriodo(values.length?"month":"custom");
     }).catch(()=>{if(!controller.signal.aborted)showNotification({type:"error",title:t("reports.failed"),message:t("reports.error")});}).finally(()=>{if(!controller.signal.aborted)setConsultandoDias(false);});
     return ()=>controller.abort();
@@ -297,11 +296,10 @@ export default function Relatorios() {
         <div className={styles.reportFilters}>
           <label className={styles.periodField}>{lang==="pt"?"Período":"Period"}
             <select className={styles.periodControl} value={!consultandoDias&&!dias.length?"custom":modoPeriodo} onChange={e=>{setModoPeriodo(e.target.value);setPickerAberto(false);if(e.target.value==="month"&&!dias.some(d=>d.startsWith(periodo)))setPeriodo((dias[0]??mesAtual()).slice(0,7));}} disabled={Boolean(loadingAction)||consultandoDias}>
-              {([["month","Mês de referência","Reference month"],["today","Hoje","Today"],["week","Últimos 7 dias","Last 7 days"],["day","Diário","Daily"],["calendarWeek","Semanal","Weekly"],["3","Últimos 3 meses","Last 3 months"],["6","Últimos 6 meses","Last 6 months"],["12","Últimos 12 meses","Last 12 months"],["24","Últimos 24 meses","Last 24 months"],["annual","Anual","Annual"],["custom","Personalizado","Custom"]] as const).filter(([v])=>v==="custom" || (dias.length>0 && (["month","annual","day","calendarWeek"].includes(v)||temMovimento(periodoRapido(v,ano))))).map(([v,pt,en])=><option key={v} value={v}>{lang==="pt"?pt:en}</option>)}
+              {([["month","Mês de referência","Reference month"],["week","Últimos 7 dias","Last 7 days"],["day","Diário","Daily"],["calendarWeek","Semanal","Weekly"],["3","Últimos 3 meses","Last 3 months"],["6","Últimos 6 meses","Last 6 months"],["12","Últimos 12 meses","Last 12 months"],["24","Últimos 24 meses","Last 24 months"],["annual","Anual","Annual"],["custom","Personalizado","Custom"]] as const).filter(([v])=>v==="custom" || (dias.length>0 && (["month","annual","calendarWeek"].includes(v)||temMovimento(periodoRapido(v==="day"?"today":v,ano))))).map(([v,pt,en])=><option key={v} value={v}>{lang==="pt"?pt:en}</option>)}
             </select>
           </label>
           {modoPeriodo==="annual"&&<label className={styles.periodField}>{lang==="pt"?"Ano":"Year"}<select className={styles.periodControl} value={ano} onChange={e=>setPeriodo(dias.find(d=>d.startsWith(e.target.value+"-"))!.slice(0,7))}>{anos.map(y=><option key={y}>{y}</option>)}</select></label>}
-          {modoPeriodo==="day"&&<label className={styles.periodField}>{lang==="pt"?"Dia":"Day"}<select className={styles.periodControl} value={diaSelecionado} onChange={e=>setDiaSelecionado(e.target.value)}>{dias.map(d=><option key={d} value={d}>{d.split("-").reverse().join("/")}</option>)}</select></label>}
           {modoPeriodo==="calendarWeek"&&<label className={styles.periodField}>{lang==="pt"?"Semana":"Week"}<select className={styles.periodControl} value={semanaSelecionada} onChange={e=>setSemanaSelecionada(e.target.value)}>{semanas.map(d=><option key={d} value={d}>{d.split("-").reverse().join("/")} – {semanaFim(d).split("-").reverse().join("/")}</option>)}</select></label>}
           {modoPeriodo==="custom"&&<div className={styles.dateRange}><label>{lang==="pt"?"Início":"Start"}<input type="text" inputMode="numeric" placeholder="DD/MM/AAAA" maxLength={10} className={styles.periodControl} value={datas.inicio} onChange={e=>setDatas({...datas,inicio:formatarDataDigitada(e.target.value)})} aria-invalid={Boolean(datas.inicio && !dataDigitadaParaIso(datas.inicio))}/></label><label>{lang==="pt"?"Fim":"End"}<input type="text" inputMode="numeric" placeholder="DD/MM/AAAA" maxLength={10} className={styles.periodControl} value={datas.fim} onChange={e=>setDatas({...datas,fim:formatarDataDigitada(e.target.value)})} aria-invalid={Boolean(datas.fim && !dataDigitadaParaIso(datas.fim))}/></label></div>}
         {modoPeriodo==="month"&&<div className={styles.periodField} ref={pickerRef}>
