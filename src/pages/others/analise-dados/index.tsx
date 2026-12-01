@@ -421,6 +421,12 @@ export default function AnaliseDados() {
           })}
         </div>
       </section>
+        <section className={styles.dashboardPanel}>
+          <div className={styles.revenueTitle}><h2><FaDollarSign aria-hidden="true"/>{pt?"Valor concluído por semana":"Completed value by week"}</h2><strong>{dashboardMoney(recordedRevenue)}</strong></div>
+          <MetricsLineChart label={pt?"Valor concluído por semana":"Completed value by week"} showAllLabels points={weeklyRevenue.map(week => ({label:week.label,title:week.range,value:week.value,details:[(pt?"Valor concluído":"Completed value")+": "+dashboardMoney(week.value)]}))} resetKey={periodFilter+":"+professionalFilter}/>
+        </section>
+      </div>
+      <div className={styles.dashboardCharts} style={{gridTemplateColumns:"minmax(0,1fr)"}}>
         <section className={styles.dashboardPanel}><h2><FaDollarSign />{pt ? "Situação dos pagamentos" : "Payment status"}</h2><div className={styles.popularList} style={{display:"grid",gap:10}}>{[...new Set(concludedHistory.map(item => item.StatusPagamento || (pt ? "Não informado" : "Unknown")))].map(status => <div className={styles.detailService} key={status}><span>{status}</span><strong>{concludedHistory.filter(item => (item.StatusPagamento || (pt ? "Não informado" : "Unknown")) === status).length}</strong></div>)}</div><p className={styles.note}>{pt ? "Valores de serviços registrados não equivalem a pagamentos confirmados." : "Recorded service values are not confirmed payments."}</p></section>
       </div>
       <section className={styles.dashboardPanel}>
