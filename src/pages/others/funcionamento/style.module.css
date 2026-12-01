@@ -817,8 +817,9 @@ input:focus-visible {
 /* Desktop: keep weekday controls compact and list the schedule vertically. */
 @media (min-width: 761px) {
   .configBody .daysGrid {
-    grid-template-columns: repeat(7, minmax(0, 54px));
-    justify-content: start;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    width: 100%;
+    justify-items: center;
     gap: 12px;
   }
   .configBody .schedulePreview {
