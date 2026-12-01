@@ -113,11 +113,11 @@ function StatusAppointmentsDetail({items,title,pt,onClose}:{items:Agendamento[];
   </Modal>;
 }
 
-function StatusDonut<K extends string>({title,icon,rows,total,centerLabel,pt,available=true,busy=false,onSelect}:{title:string;icon:ReactNode;rows:{key:K;label:string;count:number;color:string;percent?:number}[];total:number;centerLabel:string;pt:boolean;available?:boolean;busy?:boolean;onSelect?:(key:K)=>void}) {
+function StatusDonut<K extends string>({title,icon,rows,total,centerLabel,pt,available=true,busy=false,onSelect,flush=false}:{title:string;icon:ReactNode;rows:{key:K;label:string;count:number;color:string;percent?:number}[];total:number;centerLabel:string;pt:boolean;available?:boolean;busy?:boolean;flush?:boolean;onSelect?:(key:K)=>void}) {
   let offset=0;
   const segments=rows.map(row=>{const start=offset;offset+=total?100*row.count/total:0;return {...row,start,end:offset};});
   const background=available&&total?`conic-gradient(${segments.map(row=>`${row.color} ${row.start}% ${row.end}%`).join(", ")})`:"var(--analysis-border)";
-  return <section className={`${styles.dashboardPanel} ${styles.customerProfile}`} style={{marginBottom:16}}>
+  return <section className={`${styles.dashboardPanel} ${styles.customerProfile}`} style={{marginBottom:flush?0:16}}>
     <h2>{icon}{title}</h2>
     <div aria-busy={busy} aria-live="polite">
       <div className={styles.customerProfileChart} style={{display:"grid",gridTemplateColumns:"minmax(0, 1fr) minmax(0, 1.2fr)",alignItems:"center",gap:"clamp(8px, 3vw, 28px)",maxWidth:560,margin:"12px auto 0"}}>
@@ -421,12 +421,6 @@ export default function AnaliseDados() {
           })}
         </div>
       </section>
-        <section className={styles.dashboardPanel}>
-          <div className={styles.revenueTitle}><h2><FaDollarSign aria-hidden="true"/>{pt?"Valor concluído por semana":"Completed value by week"}</h2><strong>{dashboardMoney(recordedRevenue)}</strong></div>
-          <MetricsLineChart label={pt?"Valor concluído por semana":"Completed value by week"} showAllLabels points={weeklyRevenue.map(week => ({label:week.label,title:week.range,value:week.value,details:[(pt?"Valor concluído":"Completed value")+": "+dashboardMoney(week.value)]}))} resetKey={periodFilter+":"+professionalFilter}/>
-        </section>
-      </div>
-      <div className={styles.dashboardCharts} style={{gridTemplateColumns:"minmax(0,1fr)"}}>
         <section className={styles.dashboardPanel}><h2><FaDollarSign />{pt ? "Situação dos pagamentos" : "Payment status"}</h2><div className={styles.popularList} style={{display:"grid",gap:10}}>{[...new Set(concludedHistory.map(item => item.StatusPagamento || (pt ? "Não informado" : "Unknown")))].map(status => <div className={styles.detailService} key={status}><span>{status}</span><strong>{concludedHistory.filter(item => (item.StatusPagamento || (pt ? "Não informado" : "Unknown")) === status).length}</strong></div>)}</div><p className={styles.note}>{pt ? "Valores de serviços registrados não equivalem a pagamentos confirmados." : "Recorded service values are not confirmed payments."}</p></section>
       </div>
       <section className={styles.dashboardPanel}>
@@ -499,10 +493,10 @@ export default function AnaliseDados() {
        {metric(pt ? "Taxa de conclusão" : "Completion rate", new Intl.NumberFormat(pt ? "pt-BR" : "en-US",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(metricsHistory.length ? concludedHistory.length / metricsHistory.length : 0), <FaCheckCircle />)}
        {metric(pt ? "Taxa de cancelamento" : "Cancellation rate", new Intl.NumberFormat(pt ? "pt-BR" : "en-US",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(metricsHistory.length ? cancelled.length / metricsHistory.length : 0), <FaRegCalendarTimes />)}
     </section>
-    <StatusDonut<"scheduled"|"completed"|"cancelled"> title={pt?"Status dos agendamentos":"Appointment status"} icon={<FaCalendarAlt aria-hidden="true"/>} rows={[{key:"scheduled",label:pt?"Agendados":"Scheduled",count:metricsHistory.filter(item=>item.Status?.toUpperCase()==="AGENDADO").length,color:"#3b82f6"},{key:"completed",label:pt?"Concluídos":"Completed",count:concludedHistory.length,color:"#22c55e"},{key:"cancelled",label:pt?"Cancelados":"Cancelled",count:cancelled.length,color:"#fb7185"}]} total={occupied.length+cancelled.length} centerLabel={pt?"Agendamentos":"Appointments"} pt={pt} onSelect={key=>{if((key==="scheduled"?scheduled:key==="completed"?concludedHistory:cancelled).length)setAppointmentStatusDetail(key);}}/>
+    <div className={styles.dashboardCharts}>
+    <StatusDonut<"scheduled"|"completed"|"cancelled"> flush title={pt?"Status dos agendamentos":"Appointment status"} icon={<FaCalendarAlt aria-hidden="true"/>} rows={[{key:"scheduled",label:pt?"Agendados":"Scheduled",count:metricsHistory.filter(item=>item.Status?.toUpperCase()==="AGENDADO").length,color:"#3b82f6"},{key:"completed",label:pt?"Concluídos":"Completed",count:concludedHistory.length,color:"#22c55e"},{key:"cancelled",label:pt?"Cancelados":"Cancelled",count:cancelled.length,color:"#fb7185"}]} total={occupied.length+cancelled.length} centerLabel={pt?"Agendamentos":"Appointments"} pt={pt} onSelect={key=>{if((key==="scheduled"?scheduled:key==="completed"?concludedHistory:cancelled).length)setAppointmentStatusDetail(key);}}/>
     {appointmentStatusDetail&&statusItems.length>0&&createPortal(<StatusAppointmentsDetail items={statusItems} title={appointmentStatusDetail==="scheduled"?(pt?"Agendados":"Scheduled"):appointmentStatusDetail==="completed"?(pt?"Concluídos":"Completed"):(pt?"Cancelados":"Cancelled")} pt={pt} onClose={()=>setAppointmentStatusDetail(null)}/>,document.body)}
 
-    <div className={styles.dashboardCharts} style={{gridTemplateColumns:"minmax(0,1fr)"}}>
       <section className={styles.dashboardPanel}>
         <h2><FaCalendarAlt aria-hidden="true" /> Agendamentos no período</h2>
         <MetricsLineChart label={pt?"Agendamentos no período":"Appointments in period"} points={dailyCounts.map(day => ({ label: day.date.slice(5).split("-").reverse().join("/"), title: day.date.split("-").reverse().join("/"), value:day.count, details:[(pt?"Agendamentos":"Appointments")+": "+day.count,(pt?"Valor concluído":"Completed value")+": "+dashboardMoney(day.revenue)] }))} resetKey={periodFilter+":"+professionalFilter}/>
