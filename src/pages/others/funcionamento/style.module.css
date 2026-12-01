@@ -824,7 +824,7 @@ input:focus-visible {
   .configBody .schedulePreview {
     grid-template-columns: minmax(0, 1fr);
     width: 100%;
-    max-width: 450px;
+    max-width: 100%;
     box-sizing: border-box;
     gap: 8px;
   }
