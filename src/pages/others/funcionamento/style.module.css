@@ -813,3 +813,19 @@ input:focus-visible {
 .timeOptions button[aria-selected=true]{background:#2563eb;color:#fff}
 .dayHoursEditor .timeDropdown .timeTrigger,.dayPauseRow .timeDropdown .timeTrigger{background:var(--theme-background-color,#0b1220);color:var(--theme-text-color,#fff)}
 @media(max-width:760px){.timeDropdown .timeTrigger{font-size:12px;padding:0 7px}.timeOptions button{min-height:36px}}
+
+/* Desktop: keep weekday controls compact and list the schedule vertically. */
+@media (min-width: 761px) {
+  .configBody .daysGrid {
+    grid-template-columns: repeat(7, minmax(0, 54px));
+    justify-content: start;
+    gap: 12px;
+  }
+  .configBody .schedulePreview {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-width: 450px;
+    box-sizing: border-box;
+    gap: 8px;
+  }
+}
