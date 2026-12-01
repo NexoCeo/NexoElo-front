@@ -85,7 +85,7 @@ function MobileNavigation() {
           const groupActive = group.children.some(item => isCurrent(item.to));
           const expanded = expandedGroup === undefined ? groupActive : expandedGroup === group.id;
           return <div key={group.id}>
-            <button type="button" className={styles.mobileMoreLink} style={{width:"100%",boxSizing:"border-box",border:0,background:"transparent",fontFamily:"inherit",fontWeight:600,textAlign:"left",cursor:"pointer"}} aria-expanded={expanded} aria-controls={`mobile-more-${group.id}`} onClick={() => setExpandedGroup(expanded ? null : group.id)}>
+            <button type="button" className={styles.mobileMoreLink} style={{width:"100%",boxSizing:"border-box",border:0,background:"transparent",fontFamily:"inherit",fontWeight:600,textAlign:"left",cursor:"pointer"}} aria-expanded={expanded} aria-controls={`mobile-more-${group.id}`} onClick={() => { setExpandedGroup(expanded ? null : group.id); setWhatsappExpanded(false); }}>
               {group.icon}<span style={{flex:1}}>{group.label}</span>{expanded ? <FaChevronUp aria-hidden="true"/> : <FaChevronDown aria-hidden="true"/>}
             </button>
             {expanded && <div id={`mobile-more-${group.id}`} style={{margin:"2px 0 5px 19px",paddingLeft:8,borderLeft:"1px solid var(--theme-bottom)",display:"grid",gap:2}}>
