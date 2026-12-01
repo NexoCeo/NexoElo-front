@@ -21,9 +21,10 @@ export default function Sidebar({ isMenuOpen, closeMenu }: SidebarProps) {
   const { usuario } = useUser();
   const navRef = useRef<HTMLElement>(null);
   const location = useLocation();
-  const [analyticsExpanded, setAnalyticsExpanded] = useState(false);
+  const [expandedGroup, setExpandedGroup] = useState<"analytics" | "settings" | null>(null);
+  const analyticsExpanded = expandedGroup === "analytics";
+  const settingsExpanded = expandedGroup === "settings";
   const [whatsappExpanded,setWhatsappExpanded]=useState(false);
-  const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [relatoriosLiberados, setRelatoriosLiberados] = useState(false);
   const [analiseLiberada, setAnaliseLiberada] = useState(false);
   const [whatsAppLiberado, setWhatsAppLiberado] = useState(false);
@@ -56,8 +57,9 @@ export default function Sidebar({ isMenuOpen, closeMenu }: SidebarProps) {
   const analyticsActive = [analyticsPath, reportsPath].some(path => location.pathname === path || location.pathname.startsWith(`${path}/`));
   const settingsPaths = [`${basePath}/funcionamento`, `${basePath}/pagamentos`];
   const settingsActive = settingsPaths.some(path => location.pathname === path || location.pathname.startsWith(`${path}/`));
-  useEffect(() => { setAnalyticsExpanded(analyticsActive); }, [location.pathname, analyticsActive]);
-  useEffect(() => { setSettingsExpanded(settingsActive); }, [location.pathname, settingsActive]);
+  useEffect(() => {
+    setExpandedGroup(analyticsActive ? "analytics" : settingsActive ? "settings" : null);
+  }, [location.pathname, analyticsActive, settingsActive]);
   const canManageSharedSettings = usuario?.Papel === "EMPRESA" || usuario?.Papel === "AUTONOMO";
   const sidebarStyle = {
     backgroundColor: theme.colors.background2,
@@ -139,7 +141,7 @@ export default function Sidebar({ isMenuOpen, closeMenu }: SidebarProps) {
         {canManageSharedSettings && (analiseLiberada || relatoriosLiberados || whatsAppLiberado) && (
           <li className={styles.navItem}>
             <div className={styles.analyticsGroup}>
-              <button type="button" className={`${styles.analyticsAnchor} ${analyticsActive ? styles.groupActive : ""}`} onClick={() => setAnalyticsExpanded(v => !v)} aria-expanded={analyticsExpanded} aria-controls="analytics-submenu">
+              <button type="button" className={`${styles.analyticsAnchor} ${analyticsActive ? styles.groupActive : ""}`} onClick={() => { setExpandedGroup(current => current === "analytics" ? null : "analytics"); setWhatsappExpanded(false); }} aria-expanded={analyticsExpanded} aria-controls="analytics-submenu">
                 <FaChartLine className={styles.navIcon} aria-hidden="true" />
                 <span>{t("nav.analytics")}</span>
                 <span className={styles.expandChevron} aria-hidden="true">{analyticsExpanded ? <FaChevronDown size={14} /> : <FaChevronUp size={14} />}</span>
@@ -174,7 +176,7 @@ export default function Sidebar({ isMenuOpen, closeMenu }: SidebarProps) {
               <button
                 type="button"
                 className={`${styles.analyticsAnchor} ${settingsActive ? styles.groupActive : ""}`}
-                onClick={() => setSettingsExpanded(value => !value)}
+                onClick={() => { setExpandedGroup(current => current === "settings" ? null : "settings"); setWhatsappExpanded(false); }}
                 aria-expanded={settingsExpanded}
                 aria-controls="settings-submenu"
               >
