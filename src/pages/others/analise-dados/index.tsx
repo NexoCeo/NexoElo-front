@@ -406,11 +406,21 @@ export default function AnaliseDados() {
         {metric(pt ? "Valor agendado" : "Scheduled value", dashboardMoney(scheduled.reduce((sum, item) => sum + amount(item), 0)))}
         {metric(pt ? "Valor cancelado" : "Cancelled value", dashboardMoney(cancelled.reduce((sum, item) => sum + amount(item), 0)))}
       </section>
-      <div className={styles.dashboardCharts}>
-        <section className={styles.dashboardPanel}>
-          <div className={styles.revenueTitle}><h2><FaDollarSign aria-hidden="true"/>{pt?"Valor concluído por semana":"Completed value by week"}</h2><strong>{dashboardMoney(recordedRevenue)}</strong></div>
-          <MetricsLineChart label={pt?"Valor concluído por semana":"Completed value by week"} showAllLabels points={weeklyRevenue.map(week => ({label:week.label,title: week.range,value:week.value,details:[(pt?"Valor concluído":"Completed value")+": "+dashboardMoney(week.value)]}))} resetKey={periodFilter+":"+professionalFilter}/>
-        </section>
+      <div className={styles.dashboardCharts} ref={interactiveChartsRef}>
+      <section className={styles.dashboardPanel}>
+        <div className={styles.revenueTitle}><h2><FaDollarSign aria-hidden="true" /> Valor concluído por semana</h2><strong>{dashboardMoney(recordedRevenue)}</strong></div>
+        <div className={styles.weekChart} role="group" aria-label={`Valores dos agendamentos concluídos por semana: ${dashboardMoney(recordedRevenue)} no período`}>
+          {weeklyRevenue.map((week,index) => {
+            const selected = chartDetail?.kind === "week" && chartDetail.index === index;
+            const range = week.range;
+            return <div className={styles.weekBarColumn} key={week.label} style={{position:"relative"}} onPointerLeave={event => {if(event.pointerType === "mouse") setChartDetail(current => current?.kind === "week" ? null : current);}}>
+              <button type="button" className={styles.weekBarTrack} aria-label={`${range}: ${dashboardMoney(week.value)}`} aria-pressed={selected} style={{padding:0,borderTop:0,borderLeft:0,borderRight:0,cursor:"pointer",touchAction:"pan-y"}} onPointerEnter={event => {if(event.pointerType === "mouse") setChartDetail({kind:"week",index});}} onFocus={() => setChartDetail({kind:"week",index})} onBlur={() => setChartDetail(current => current?.kind === "week" && current.index === index ? null : current)} onClick={() => setChartDetail({kind:"week",index})}><span className={styles.weekBar} style={{display:"block",height:`${Math.max(week.value>0?2:0,(week.value/maxWeeklyRevenue)*100)}%`}}/></button>
+              <span>{week.label}</span>
+              {selected && <div role="tooltip" style={{position:"absolute",top:0,left:index===0?"0":index===weeklyRevenue.length-1?"auto":"50%",right:index===weeklyRevenue.length-1?0:"auto",transform:index===0||index===weeklyRevenue.length-1?"none":"translateX(-50%)",padding:"8px 11px",border:"1px solid var(--analysis-border)",borderRadius:8,background:"var(--analysis-panel)",color:"var(--analysis-text)",boxShadow:"0 4px 16px #0005",fontSize:11,whiteSpace:"nowrap",pointerEvents:"none",zIndex:4}}><strong>{range}</strong><div>{pt ? "Valor concluído" : "Completed value"}: {dashboardMoney(week.value)}</div></div>}
+            </div>;
+          })}
+        </div>
+      </section>
         <section className={styles.dashboardPanel}><h2><FaDollarSign />{pt ? "Situação dos pagamentos" : "Payment status"}</h2><div className={styles.popularList} style={{display:"grid",gap:10}}>{[...new Set(concludedHistory.map(item => item.StatusPagamento || (pt ? "Não informado" : "Unknown")))].map(status => <div className={styles.detailService} key={status}><span>{status}</span><strong>{concludedHistory.filter(item => (item.StatusPagamento || (pt ? "Não informado" : "Unknown")) === status).length}</strong></div>)}</div><p className={styles.note}>{pt ? "Valores de serviços registrados não equivalem a pagamentos confirmados." : "Recorded service values are not confirmed payments."}</p></section>
       </div>
       <section className={styles.dashboardPanel}>
@@ -486,25 +496,12 @@ export default function AnaliseDados() {
     <StatusDonut<"scheduled"|"completed"|"cancelled"> title={pt?"Status dos agendamentos":"Appointment status"} icon={<FaCalendarAlt aria-hidden="true"/>} rows={[{key:"scheduled",label:pt?"Agendados":"Scheduled",count:metricsHistory.filter(item=>item.Status?.toUpperCase()==="AGENDADO").length,color:"#3b82f6"},{key:"completed",label:pt?"Concluídos":"Completed",count:concludedHistory.length,color:"#22c55e"},{key:"cancelled",label:pt?"Cancelados":"Cancelled",count:cancelled.length,color:"#fb7185"}]} total={occupied.length+cancelled.length} centerLabel={pt?"Agendamentos":"Appointments"} pt={pt} onSelect={key=>{if((key==="scheduled"?scheduled:key==="completed"?concludedHistory:cancelled).length)setAppointmentStatusDetail(key);}}/>
     {appointmentStatusDetail&&statusItems.length>0&&createPortal(<StatusAppointmentsDetail items={statusItems} title={appointmentStatusDetail==="scheduled"?(pt?"Agendados":"Scheduled"):appointmentStatusDetail==="completed"?(pt?"Concluídos":"Completed"):(pt?"Cancelados":"Cancelled")} pt={pt} onClose={()=>setAppointmentStatusDetail(null)}/>,document.body)}
 
-    <div className={styles.dashboardCharts} ref={interactiveChartsRef}>
+    <div className={styles.dashboardCharts} style={{gridTemplateColumns:"minmax(0,1fr)"}}>
       <section className={styles.dashboardPanel}>
         <h2><FaCalendarAlt aria-hidden="true" /> Agendamentos no período</h2>
         <MetricsLineChart label={pt?"Agendamentos no período":"Appointments in period"} points={dailyCounts.map(day => ({ label: day.date.slice(5).split("-").reverse().join("/"), title: day.date.split("-").reverse().join("/"), value:day.count, details:[(pt?"Agendamentos":"Appointments")+": "+day.count,(pt?"Valor concluído":"Completed value")+": "+dashboardMoney(day.revenue)] }))} resetKey={periodFilter+":"+professionalFilter}/>
       </section>
-      <section className={styles.dashboardPanel}>
-        <div className={styles.revenueTitle}><h2><FaDollarSign aria-hidden="true" /> Valor concluído por semana</h2><strong>{dashboardMoney(recordedRevenue)}</strong></div>
-        <div className={styles.weekChart} role="group" aria-label={`Valores dos agendamentos concluídos por semana: ${dashboardMoney(recordedRevenue)} no período`}>
-          {weeklyRevenue.map((week,index) => {
-            const selected = chartDetail?.kind === "week" && chartDetail.index === index;
-            const range = week.range;
-            return <div className={styles.weekBarColumn} key={week.label} style={{position:"relative"}} onPointerLeave={event => {if(event.pointerType === "mouse") setChartDetail(current => current?.kind === "week" ? null : current);}}>
-              <button type="button" className={styles.weekBarTrack} aria-label={`${range}: ${dashboardMoney(week.value)}`} aria-pressed={selected} style={{padding:0,borderTop:0,borderLeft:0,borderRight:0,cursor:"pointer",touchAction:"pan-y"}} onPointerEnter={event => {if(event.pointerType === "mouse") setChartDetail({kind:"week",index});}} onFocus={() => setChartDetail({kind:"week",index})} onBlur={() => setChartDetail(current => current?.kind === "week" && current.index === index ? null : current)} onClick={() => setChartDetail({kind:"week",index})}><span className={styles.weekBar} style={{display:"block",height:`${Math.max(week.value>0?2:0,(week.value/maxWeeklyRevenue)*100)}%`}}/></button>
-              <span>{week.label}</span>
-              {selected && <div role="tooltip" style={{position:"absolute",top:0,left:index===0?"0":index===weeklyRevenue.length-1?"auto":"50%",right:index===weeklyRevenue.length-1?0:"auto",transform:index===0||index===weeklyRevenue.length-1?"none":"translateX(-50%)",padding:"8px 11px",border:"1px solid var(--analysis-border)",borderRadius:8,background:"var(--analysis-panel)",color:"var(--analysis-text)",boxShadow:"0 4px 16px #0005",fontSize:11,whiteSpace:"nowrap",pointerEvents:"none",zIndex:4}}><strong>{range}</strong><div>{pt ? "Valor concluído" : "Completed value"}: {dashboardMoney(week.value)}</div></div>}
-            </div>;
-          })}
-        </div>
-      </section>
+
     </div>
     <section className={styles.dashboardPanel} style={{marginBottom:18}} aria-label="Nexo Insights">
       <h2><FaStar aria-hidden="true" style={{color:"#2dd4bf"}}/> Nexo Insights</h2>
