@@ -695,7 +695,9 @@
 /* Agenda: apenas os painéis internos rolam — a rota cabe na viewport. */
 @media (min-width: 761px) {
   .container {
-    height: calc(100dvh - 70px);
+    height: calc(100dvh - var(--shared-header-height, 60px) - var(--shared-header-clearance, 12px));
+    box-sizing: border-box;
+    max-height: calc(100dvh - var(--shared-header-height, 60px) - var(--shared-header-clearance, 12px));
     min-height: 0;
     display: grid !important;
     grid-template-columns: minmax(0, 1fr);
