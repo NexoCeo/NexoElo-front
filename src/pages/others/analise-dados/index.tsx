@@ -299,6 +299,9 @@ export default function AnaliseDados() {
   ] as { id: typeof activeTab; label: string }[];
   const amount = (item: Agendamento) => Number(item.ValorServico ?? item.Valor ?? 0) || 0;
   const scheduled = metricsHistory.filter(item => item.Status?.toUpperCase() === "AGENDADO");
+  const projectionFuture = scheduled.filter(item => new Date(item.DataAgendamento).getTime() >= Date.now()).reduce((sum,item)=>sum+amount(item),0);
+  const projectionTotal = recordedRevenue + projectionFuture;
+  const projectionShare = projectionTotal > 0 ? Math.max(0,Math.min(100,100*recordedRevenue/projectionTotal)) : 0;
   const cancelled = metricsHistory.filter(item => item.Status?.toUpperCase() === "CANCELADO");
   const statusItems=appointmentStatusDetail==="scheduled"?scheduled:appointmentStatusDetail==="completed"?concludedHistory:appointmentStatusDetail==="cancelled"?cancelled:[];
   useEffect(()=>setAppointmentStatusDetail(null),[activeTab,periodFilter,professionalFilter]);
@@ -405,6 +408,19 @@ export default function AnaliseDados() {
         {metric(pt ? "Ticket médio" : "Average ticket", dashboardMoney(averageTicket))}
         {metric(pt ? "Valor agendado" : "Scheduled value", dashboardMoney(scheduled.reduce((sum, item) => sum + amount(item), 0)))}
         {metric(pt ? "Valor cancelado" : "Cancelled value", dashboardMoney(cancelled.reduce((sum, item) => sum + amount(item), 0)))}
+      </section>
+      <section className={styles.dashboardPanel}>
+        <h2><FaChartLine aria-hidden="true" style={{color:"#34d399",background:"rgba(16,185,129,.14)"}}/>{pt?"Projeção financeira":"Financial projection"}</h2>
+        <div style={{display:"grid",gap:8}}>
+          <span style={{fontSize:12,color:"var(--analysis-muted)"}}>{pt?"Previsão até o final do período":"Forecast through the end of the period"}</span>
+          <strong style={{fontSize:"clamp(25px,4vw,36px)",color:"#34d399",overflowWrap:"anywhere"}}>{dashboardMoney(projectionTotal)}</strong>
+          <div className={styles.popularTrack} style={{height:12,display:"flex",background:"rgba(16,185,129,.14)"}} role="img" aria-label={(pt?"Valor concluído: ":"Completed value: ")+dashboardMoney(recordedRevenue)+"; "+(pt?"Agendamentos futuros: ":"Future appointments: ")+dashboardMoney(projectionFuture)}>
+            <span style={{width:projectionShare+"%",background:"#10b981",borderRadius:0}}/>
+            <span style={{width:projectionTotal>0?(100-projectionShare)+"%":"0%",background:"#4fd1c5",borderRadius:0}}/>
+          </div>
+          {[{label:pt?"Valor concluído":"Completed value",value:recordedRevenue,color:"#10b981"},{label:pt?"Agendamentos futuros":"Future appointments",value:projectionFuture,color:"#4fd1c5"}].map(row=><div key={row.label} style={{display:"flex",alignItems:"center",gap:8,fontSize:12,minWidth:0}}><span aria-hidden="true" style={{width:9,height:9,borderRadius:"50%",background:row.color,flexShrink:0}}/><span style={{flex:1}}>{row.label}</span><strong>{dashboardMoney(row.value)}</strong></div>)}
+          <p className={styles.note} style={{borderTop:"1px solid var(--analysis-border)",paddingTop:12,marginTop:6}}>{pt?"Estimativa baseada nos serviços concluídos e nos agendamentos futuros ativos do período selecionado. Sujeita a alterações e cancelamentos. Não representa pagamentos confirmados.":"Estimate based on completed services and active future appointments in the selected period. Subject to changes and cancellations. Does not represent confirmed payments."}</p>
+        </div>
       </section>
       <div className={styles.dashboardCharts} ref={interactiveChartsRef}>
       <section className={styles.dashboardPanel}>
