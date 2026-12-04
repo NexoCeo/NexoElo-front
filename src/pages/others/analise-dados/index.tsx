@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import api from "@/services/api";
 import { formatPersonName } from "@/context/UserContext";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { FaChartLine, FaUsers, FaCalendarAlt, FaDollarSign, FaLayerGroup, FaChevronDown, FaChevronRight, FaRegCalendarTimes, FaWallet, FaStar, FaCheckCircle } from "react-icons/fa";
+import { FaChartLine, FaUsers, FaCalendarAlt, FaDollarSign, FaLayerGroup, FaChevronDown, FaChevronRight, FaRegCalendarTimes, FaWallet, FaStar, FaCheckCircle, FaBullseye } from "react-icons/fa";
 import { useTheme } from "@/context/ThemeContext";
 import { useUser } from "@/context/UserContext";
 import { listarHistoricoAgendamentos } from "@/services/agendamento-service";
@@ -139,6 +139,58 @@ function StatusDonut<K extends string>({title,icon,rows,total,centerLabel,pt,ava
         </div>
       </div>
     </div>
+  </section>;
+}
+
+function FinancialGoal({storageKey,revenue,monthly,pt,valid,money}:{storageKey:string;revenue:number;monthly:boolean;pt:boolean;valid:boolean;money:(value:number)=>string}) {
+  const {showNotification}=useNotification();
+  const [goal,setGoal]=useState<number>(() => {
+    try {
+      const stored=Number(window.localStorage.getItem(storageKey));
+      return Number.isFinite(stored)&&stored>0?stored:0;
+    } catch { return 0; }
+  });
+  const [draft,setDraft]=useState(()=>goal>0?String(goal):"");
+  const parsed=Number(draft);
+  const canSave=valid&&draft.trim()!==""&&Number.isFinite(parsed)&&parsed>0&&parsed<=999999999.99&&Math.round(parsed*100)/100!==goal;
+  const percent=goal>0&&valid?Math.max(0,revenue/goal*100):0;
+  const filled=Math.min(100,percent);
+  const remaining=Math.max(0,goal-revenue);
+  const percentLabel=goal>0&&valid?new Intl.NumberFormat(pt?"pt-BR":"en-US",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(percent/100):"—";
+  return <section className={`${styles.dashboardPanel} ${styles.financialGoal}`}>
+    <h2><FaBullseye aria-hidden="true"/>{pt?"Meta financeira":"Financial goal"}</h2>
+    <form className={styles.goalForm} onSubmit={event=>{
+      event.preventDefault();
+      if(!canSave)return;
+      const next=Math.round(parsed*100)/100;
+      if(next<=0)return;
+      try{
+        window.localStorage.setItem(storageKey,String(next));
+        setGoal(next);setDraft(String(next));
+        showNotification({type:"success",title:pt?"Meta salva":"Goal saved",message:pt?"Meta financeira atualizada neste navegador.":"Financial goal updated in this browser."});
+      }catch{
+        showNotification({type:"error",title:pt?"Não foi possível salvar":"Could not save",message:pt?"O armazenamento deste navegador está indisponível.":"Browser storage is unavailable."});
+      }
+    }}>
+      <label>
+        <span>{monthly?(pt?"Meta mensal (R$)":"Monthly goal (BRL)"):(pt?"Meta do período (R$)":"Period goal (BRL)")}</span>
+        <input type="number" inputMode="decimal" min="0.01" max="999999999.99" step="0.01" placeholder={pt?"Informe sua meta":"Enter your goal"} value={draft} disabled={!valid} onChange={event=>setDraft(event.target.value)}/>
+      </label>
+      <button type="submit" disabled={!canSave}>{pt?"Salvar":"Save"}</button>
+    </form>
+    <div className={styles.goalGauge} role="img" aria-label={pt?"Meta atingida: "+percentLabel:"Goal achieved: "+percentLabel}>
+      <svg viewBox="0 0 240 132" aria-hidden="true">
+        <path d="M 20 116 A 100 100 0 0 1 220 116" fill="none" stroke="var(--analysis-border)" strokeWidth="14" strokeLinecap="round"/>
+        {filled>0&&<path d="M 20 116 A 100 100 0 0 1 220 116" fill="none" stroke="#10b981" strokeWidth="14" strokeLinecap="round" pathLength="100" strokeDasharray={filled+" 100"}/>}
+        <text x="120" y="89" textAnchor="middle" className={styles.goalPercent}>{percentLabel}</text>
+        <text x="120" y="109" textAnchor="middle" className={styles.goalCaption}>{pt?"Meta atingida":"Goal achieved"}</text>
+      </svg>
+    </div>
+    <div className={styles.goalTotals}>
+      <div><span>{pt?"Valor concluído":"Completed value"}</span><strong>{valid?money(revenue):"—"}</strong></div>
+      <div><span>{pt?"Falta atingir":"Remaining"}</span><strong>{goal>0&&valid?money(remaining):"—"}</strong></div>
+    </div>
+    <p className={styles.note}>{!valid?(pt?"Selecione um período válido.":"Select a valid period."):goal<=0?(pt?"Defina uma meta para acompanhar o progresso.":"Set a goal to track progress."):pt?"Meta do período e profissional selecionados. Salva neste navegador.":"Goal for the selected period and professional. Saved in this browser."}</p>
   </section>;
 }
 
@@ -439,6 +491,7 @@ export default function AnaliseDados() {
         {metric(pt ? "Valor agendado" : "Scheduled value", dashboardMoney(scheduled.reduce((sum, item) => sum + amount(item), 0)), <FaCalendarAlt />, <span>{pt?"Agendamentos ativos":"Active appointments"}</span>)}
         {metric(pt ? "Valor cancelado" : "Cancelled value", dashboardMoney(cancelled.reduce((sum, item) => sum + amount(item), 0)), <FaRegCalendarTimes />, <span>{cancelled.length} {pt?"cancelamentos":"cancellations"}</span>)}
       </section>
+      <div className={styles.dashboardCharts}>
       <section className={styles.dashboardPanel}>
         <h2><FaChartLine aria-hidden="true" style={{color:"#34d399",background:"rgba(16,185,129,.14)"}}/>{pt?"Projeção financeira":"Financial projection"}</h2>
         <div style={{display:"grid",gap:8}}>
@@ -452,6 +505,8 @@ export default function AnaliseDados() {
           <p className={styles.note} style={{borderTop:"1px solid var(--analysis-border)",paddingTop:12,marginTop:6}}>{pt?"Estimativa baseada nos serviços concluídos e nos agendamentos futuros ativos do período selecionado. Sujeita a alterações e cancelamentos. Não representa pagamentos confirmados.":"Estimate based on completed services and active future appointments in the selected period. Subject to changes and cancellations. Does not represent confirmed payments."}</p>
         </div>
       </section>
+        <FinancialGoal key={`nexoelo:financial-goal:v1:${usuario?.Papel}:${usuario?.Id}:${periodFilter}:${professionalFilter}`} storageKey={`nexoelo:financial-goal:v1:${usuario?.Papel}:${usuario?.Id}:${periodFilter}:${professionalFilter}`} revenue={recordedRevenue} monthly={filter.modoPeriodo==="month"} pt={pt} valid={periodoValido&&!erro} money={dashboardMoney}/>
+      </div>
       <div className={styles.dashboardCharts} ref={interactiveChartsRef}>
       <section className={styles.dashboardPanel}>
         <div className={styles.revenueTitle}><h2><FaDollarSign aria-hidden="true" /> Valor concluído por semana</h2><strong>{dashboardMoney(recordedRevenue)}</strong></div>
