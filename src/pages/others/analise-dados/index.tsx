@@ -431,7 +431,7 @@ export default function AnaliseDados() {
       <FilterDropdown className={styles.professionalField} label="Profissional" icon={<FaUsers/>} value={professionalFilter} options={[{value:"TODOS",label:"Todos os profissionais"}, ...profissionais.map(item=>({value:String(item.Id),label:formatPersonName(item.Nome)||item.Email}))]} onChange={setProfessionalFilter}/>
     </header>
     {activeTab === "finance" && <>
-      <section className={styles.dashboardMetrics}>
+      <section className={`${styles.dashboardMetrics} ${styles.financeMetrics}`}>
         {metric(pt ? "Valor concluído" : "Completed value", dashboardMoney(recordedRevenue), <FaDollarSign />, comparison(recordedRevenue,previousRevenue))}
         {metric(pt ? "Ticket médio" : "Average ticket", dashboardMoney(averageTicket), <FaChartLine />, comparison(averageTicket,previousTicket))}
         {metric(pt ? "Valor recebido" : "Received value", dashboardMoney(receivedValue), <FaCheckCircle />, <span>{pt?"Pagamentos confirmados":"Confirmed payments"}</span>)}
