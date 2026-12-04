@@ -596,7 +596,7 @@
 /* Financial goal: uses the same panel and theme as the finance metrics. */
 .financialGoal{display:flex;flex-direction:column;min-width:0}
 .financialGoal h2 svg{background:rgba(16,185,129,.14);color:#34d399}
-.goalForm{display:flex;align-items:end;gap:8px}
+.goalForm{display:grid;gap:16px;--analysis-muted:var(--theme-inactive,#94a3b8);--analysis-text:var(--theme-text,#f8fafc);--analysis-border:var(--theme-bottom,#39445d);--analysis-primary:var(--theme-primary,#2563eb)}
 .goalForm label{display:grid;gap:6px;flex:1;min-width:0;font-size:11px;color:var(--analysis-muted)}
 .goalForm input{box-sizing:border-box;min-width:0;width:100%;height:40px;border:1px solid var(--analysis-border);border-radius:8px;padding:0 10px;color:var(--analysis-text);background:var(--theme-background);font:inherit;font-weight:600;font-size:13px}
 .goalForm button{height:40px;flex:none;border:0;border-radius:8px;padding:0 14px;background:var(--analysis-primary);color:var(--theme-on-primary,#fff);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
@@ -613,3 +613,16 @@
 .goalTotals strong{font-size:15px;font-weight:800;overflow-wrap:anywhere;color:var(--analysis-text)}
 .goalTotals>div:first-child strong{color:#10b981}
 .financialGoal .note{margin-top:10px}
+
+.goalHeader{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}
+.goalHeader h2{margin:0;min-width:0}
+.goalSettings{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;border:0;border-radius:7px;padding:0;background:transparent;color:var(--analysis-muted);font-size:15px;cursor:pointer}
+.goalSettings:hover{background:var(--analysis-border);color:var(--analysis-text)}
+.goalSettings:focus-visible{outline:2px solid var(--analysis-primary);outline-offset:2px}
+.goalSettings:disabled{opacity:.5;cursor:default}
+.goalTarget{display:grid;gap:3px}
+.goalTarget span{font-size:11px;color:var(--analysis-muted)}
+.goalTarget strong{font-size:15px;font-weight:750;color:var(--analysis-text);overflow-wrap:anywhere}
+.goalActions{display:flex;justify-content:flex-end;gap:10px}
+.goalActions button{min-width:88px}
+.goalActions .goalCancel{border:1px solid var(--analysis-border);background:transparent;color:var(--analysis-text)}
