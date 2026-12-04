@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import api from "@/services/api";
 import { formatPersonName } from "@/context/UserContext";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { FaChartLine, FaUsers, FaCalendarAlt, FaDollarSign, FaLayerGroup, FaChevronDown, FaChevronRight, FaRegCalendarTimes, FaWallet, FaStar, FaCheckCircle, FaBullseye } from "react-icons/fa";
+import { FaChartLine, FaUsers, FaCalendarAlt, FaDollarSign, FaLayerGroup, FaChevronDown, FaChevronRight, FaRegCalendarTimes, FaWallet, FaStar, FaCheckCircle, FaBullseye, FaCog } from "react-icons/fa";
 import { useTheme } from "@/context/ThemeContext";
 import { useUser } from "@/context/UserContext";
 import { listarHistoricoAgendamentos } from "@/services/agendamento-service";
@@ -151,14 +151,22 @@ function FinancialGoal({storageKey,revenue,monthly,pt,valid,money}:{storageKey:s
     } catch { return 0; }
   });
   const [draft,setDraft]=useState(()=>goal>0?String(goal):"");
+  const [editing,setEditing]=useState(false);
+  const settingsButton=useRef<HTMLButtonElement>(null);
+  const closeEditor=()=>{setEditing(false);setDraft(goal>0?String(goal):"");settingsButton.current?.focus();};
   const parsed=Number(draft);
-  const canSave=valid&&draft.trim()!==""&&Number.isFinite(parsed)&&parsed>0&&parsed<=999999999.99&&Math.round(parsed*100)/100!==goal;
+  const canSave=valid&&draft.trim()!==""&&Number.isFinite(parsed)&&parsed>=0.01&&parsed<=999999999.99&&Math.round(parsed*100)/100!==goal;
   const percent=goal>0&&valid?Math.max(0,revenue/goal*100):0;
   const filled=Math.min(100,percent);
   const remaining=Math.max(0,goal-revenue);
   const percentLabel=goal>0&&valid?new Intl.NumberFormat(pt?"pt-BR":"en-US",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(percent/100):"—";
   return <section className={`${styles.dashboardPanel} ${styles.financialGoal}`}>
-    <h2><FaBullseye aria-hidden="true"/>{pt?"Meta financeira":"Financial goal"}</h2>
+    <div className={styles.goalHeader}>
+      <h2><FaBullseye aria-hidden="true"/>{pt?"Meta financeira":"Financial goal"}</h2>
+      <button ref={settingsButton} type="button" className={styles.goalSettings} aria-label={pt?"Configurar meta financeira":"Configure financial goal"} title={pt?"Configurar meta financeira":"Configure financial goal"} disabled={!valid} aria-haspopup="dialog" onClick={()=>{setDraft(goal>0?String(goal):"");setEditing(true);}}><FaCog aria-hidden="true"/></button>
+    </div>
+    <div className={styles.goalTarget}><span>{monthly?(pt?"Meta mensal":"Monthly goal"):(pt?"Meta do período":"Period goal")}</span><strong>{goal>0?money(goal):"—"}</strong></div>
+    {editing&&valid&&createPortal(<Modal open title={pt?"Configurar meta financeira":"Configure financial goal"} onClose={closeEditor}>
     <form className={styles.goalForm} onSubmit={event=>{
       event.preventDefault();
       if(!canSave)return;
@@ -166,7 +174,7 @@ function FinancialGoal({storageKey,revenue,monthly,pt,valid,money}:{storageKey:s
       if(next<=0)return;
       try{
         window.localStorage.setItem(storageKey,String(next));
-        setGoal(next);setDraft(String(next));
+        setGoal(next);setDraft(String(next));setEditing(false);settingsButton.current?.focus();
         showNotification({type:"success",title:pt?"Meta salva":"Goal saved",message:pt?"Meta financeira atualizada neste navegador.":"Financial goal updated in this browser."});
       }catch{
         showNotification({type:"error",title:pt?"Não foi possível salvar":"Could not save",message:pt?"O armazenamento deste navegador está indisponível.":"Browser storage is unavailable."});
@@ -174,10 +182,14 @@ function FinancialGoal({storageKey,revenue,monthly,pt,valid,money}:{storageKey:s
     }}>
       <label>
         <span>{monthly?(pt?"Meta mensal (R$)":"Monthly goal (BRL)"):(pt?"Meta do período (R$)":"Period goal (BRL)")}</span>
-        <input type="number" inputMode="decimal" min="0.01" max="999999999.99" step="0.01" placeholder={pt?"Informe sua meta":"Enter your goal"} value={draft} disabled={!valid} onChange={event=>setDraft(event.target.value)}/>
+        <input autoFocus type="number" inputMode="decimal" min="0.01" max="999999999.99" step="0.01" placeholder={pt?"Informe sua meta":"Enter your goal"} value={draft} disabled={!valid} onChange={event=>setDraft(event.target.value)}/>
       </label>
-      <button type="submit" disabled={!canSave}>{pt?"Salvar":"Save"}</button>
+      <div className={styles.goalActions}>
+        <button type="button" className={styles.goalCancel} onClick={closeEditor}>{pt?"Cancelar":"Cancel"}</button>
+        <button type="submit" disabled={!canSave}>{pt?"Salvar":"Save"}</button>
+      </div>
     </form>
+    </Modal>,document.body)}
     <div className={styles.goalGauge} role="img" aria-label={pt?"Meta atingida: "+percentLabel:"Goal achieved: "+percentLabel}>
       <svg viewBox="0 0 240 132" aria-hidden="true">
         <path d="M 20 116 A 100 100 0 0 1 220 116" fill="none" stroke="var(--analysis-border)" strokeWidth="14" strokeLinecap="round"/>
