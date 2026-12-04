@@ -173,8 +173,8 @@ function PaymentStatusCard({groups,total,pt,available,money,amount,resetKey}:{gr
           </button>
           {open&&<div className={styles.latestCardDetails} style={{maxHeight:280,overflowY:"auto"}}>
             {[...group.items].sort((a,b)=>b.DataAgendamento.localeCompare(a.DataAgendamento)).map(item=><div key={item.Id} style={{borderBottom:"1px solid var(--analysis-border)",paddingBottom:8}}>
-              <span style={{display:"grid",gap:4,minWidth:0,overflowWrap:"anywhere"}}>
-                <strong>{formatPersonName(item.ClienteNome)||`Cliente #${item.ClienteId}`}</strong>
+              <span style={{display:"grid",gap:4,minWidth:0,flex:1,textAlign:"left",overflowWrap:"anywhere"}}>
+                <strong style={{textAlign:"left",color:"var(--analysis-text)"}}>{formatPersonName(item.ClienteNome)||`Cliente #${item.ClienteId}`}</strong>
                 <span>{item.ServicoNome||"—"}</span>
                 <span>{new Intl.DateTimeFormat(pt?"pt-BR":"en-GB",{dateStyle:"short",timeStyle:"short"}).format(new Date(item.DataAgendamento))}</span>
                 {group.key==="other"&&<span>{item.StatusPagamento}</span>}
