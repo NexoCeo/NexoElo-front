@@ -592,3 +592,24 @@
 @media (min-width: 761px) {
   .dashboardMetrics.financeMetrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Financial goal: uses the same panel and theme as the finance metrics. */
+.financialGoal{display:flex;flex-direction:column;min-width:0}
+.financialGoal h2 svg{background:rgba(16,185,129,.14);color:#34d399}
+.goalForm{display:flex;align-items:end;gap:8px}
+.goalForm label{display:grid;gap:6px;flex:1;min-width:0;font-size:11px;color:var(--analysis-muted)}
+.goalForm input{box-sizing:border-box;min-width:0;width:100%;height:40px;border:1px solid var(--analysis-border);border-radius:8px;padding:0 10px;color:var(--analysis-text);background:var(--theme-background);font:inherit;font-weight:600;font-size:13px}
+.goalForm button{height:40px;flex:none;border:0;border-radius:8px;padding:0 14px;background:var(--analysis-primary);color:var(--theme-on-primary,#fff);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.goalForm button:disabled{opacity:.5;cursor:default}
+.goalForm input:focus-visible,.goalForm button:focus-visible{outline:2px solid var(--analysis-primary);outline-offset:2px}
+.goalGauge{width:min(100%,300px);margin:12px auto 8px}
+.goalGauge svg{display:block;width:100%;height:auto;overflow:visible}
+.goalPercent{font-size:27px;font-weight:800;fill:var(--analysis-text);font-variant-numeric:tabular-nums}
+.goalCaption{font-size:10px;fill:var(--analysis-muted)}
+.goalTotals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:auto}
+.goalTotals>div{display:grid;gap:4px;min-width:0}
+.goalTotals>div:last-child{text-align:right}
+.goalTotals span{font-size:11px;color:var(--analysis-muted)}
+.goalTotals strong{font-size:15px;font-weight:800;overflow-wrap:anywhere;color:var(--analysis-text)}
+.goalTotals>div:first-child strong{color:#10b981}
+.financialGoal .note{margin-top:10px}
