@@ -414,9 +414,11 @@
   overflow-wrap:anywhere;
 }
 .grid>.section:first-child .list::-webkit-scrollbar,
-.grid>.appointmentHistory .historyList::-webkit-scrollbar{width:5px}
+.grid>.appointmentHistory .historyList::-webkit-scrollbar,
+.paymentStatusPanel::-webkit-scrollbar{width:5px}
 .grid>.section:first-child .list::-webkit-scrollbar-thumb,
-.grid>.appointmentHistory .historyList::-webkit-scrollbar-thumb{background:var(--theme-border-strong);border-radius:99px}
+.grid>.appointmentHistory .historyList::-webkit-scrollbar-thumb,
+.paymentStatusPanel::-webkit-scrollbar-thumb{background:var(--theme-border-strong);border-radius:99px}
 @media(max-width:1100px){
   .grid>.appointmentHistory .historyHeader,
   .grid>.appointmentHistory .historyItem{
@@ -626,3 +628,9 @@
 .goalActions{display:flex;justify-content:flex-end;gap:10px}
 .goalActions button{min-width:88px}
 .goalActions .goalCancel{border:1px solid var(--analysis-border);background:transparent;color:var(--analysis-text)}
+
+/* The payment panel owns the scroll, not the expanded subcards. */
+.dashboardPanel.paymentStatusPanel{box-sizing:border-box;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--theme-border-strong) transparent}
+.paymentStatusPanel::-webkit-scrollbar-track{background:transparent}
+.paymentStatusContent{display:flow-root;min-width:0}
+.paymentStatusPanel:focus-visible{outline:2px solid var(--analysis-primary);outline-offset:2px}
