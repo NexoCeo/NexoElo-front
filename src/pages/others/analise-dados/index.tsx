@@ -303,6 +303,34 @@ export default function AnaliseDados() {
   const projectionTotal = recordedRevenue + projectionFuture;
   const projectionShare = projectionTotal > 0 ? Math.max(0,Math.min(100,100*recordedRevenue/projectionTotal)) : 0;
   const cancelled = metricsHistory.filter(item => item.Status?.toUpperCase() === "CANCELADO");
+  const paymentStatus = (item: Agendamento) => (item.StatusPagamento ?? "").trim().toUpperCase();
+  const paidBookings = concludedHistory.filter(item => ["PAGO","PAID","CONFIRMADO","SUCCEEDED","RECEBIDO"].includes(paymentStatus(item)));
+  const pendingBookings = concludedHistory.filter(item => paymentStatus(item)==="PENDENTE");
+  const receivedValue = paidBookings.reduce((sum,item)=>sum+amount(item),0);
+  const pendingValue = pendingBookings.reduce((sum,item)=>sum+amount(item),0);
+  const previousCompleted = (() => {
+    if (!periodoValido) return [];
+    const start = new Date(range.inicio+"T12:00:00");
+    const end = new Date(range.fim+"T12:00:00");
+    const days = Math.round((end.getTime()-start.getTime())/86400000)+1;
+    const previousEnd = new Date(start); previousEnd.setDate(previousEnd.getDate()-1);
+    const previousStart = new Date(start);
+    if (range.inicio.endsWith("-01") && end.getDate()===new Date(end.getFullYear(),end.getMonth()+1,0).getDate()) {
+      const months=(end.getFullYear()-start.getFullYear())*12+end.getMonth()-start.getMonth()+1;
+      previousStart.setMonth(previousStart.getMonth()-months);
+    } else previousStart.setDate(previousStart.getDate()-days);
+    return historico.filter(item => {
+      const date=dataLocal(new Date(item.DataAgendamento));
+      return item.Status?.toUpperCase()==="CONCLUIDO" && date>=dataLocal(previousStart) && date<=dataLocal(previousEnd) && (professionalFilter==="TODOS" || String(item.ProfissionalId??"")===professionalFilter || item.Profissionais?.some(person=>String(person.Id)===professionalFilter));
+    });
+  })();
+  const previousRevenue=previousCompleted.reduce((sum,item)=>sum+amount(item),0);
+  const previousTicket=previousCompleted.length?previousRevenue/previousCompleted.length:0;
+  const comparison=(current:number,previous:number): ReactNode => {
+    if(previous<=0)return <span>{pt?"Sem base de comparação":"No comparison baseline"}</span>;
+    const change=(current-previous)/previous;
+    return <span style={{color:change>0?"#34d399":change<0?"#fb7185":"var(--analysis-muted)"}}>{change>0?"↑ ":change<0?"↓ ":""}{new Intl.NumberFormat(pt?"pt-BR":"en-US",{style:"percent",maximumFractionDigits:1}).format(Math.abs(change))} {pt?"vs. período anterior":"vs. previous period"}</span>;
+  };
   const statusItems=appointmentStatusDetail==="scheduled"?scheduled:appointmentStatusDetail==="completed"?concludedHistory:appointmentStatusDetail==="cancelled"?cancelled:[];
   useEffect(()=>setAppointmentStatusDetail(null),[activeTab,periodFilter,professionalFilter]);
   // Insights are deterministic and use the same filtered records as the overview.
@@ -386,7 +414,7 @@ export default function AnaliseDados() {
   const knownDuration = occupied.filter(item => Number(item.DuracaoMinutos) > 0);
   const bookedMinutes = knownDuration.reduce((sum, item) => sum + Number(item.DuracaoMinutos), 0);
   const hourly = Array.from({ length: 24 }, (_, hour) => ({ name: String(hour).padStart(2, "0") + ":00", count: occupied.filter(item => new Date(item.DataAgendamento).getHours() === hour).length })).filter(item => item.count > 0);
-  const metric = (label: string, value: string | number, icon = <FaChartLine />) => <div className={styles.dashboardMetric} key={label}><span className={styles.dashboardIcon}>{icon}</span><div><span>{label}</span><strong>{value}</strong></div></div>;
+  const metric = (label: string, value: string | number, icon = <FaChartLine />, detail?: ReactNode) => <div className={styles.dashboardMetric} key={label}><span className={styles.dashboardIcon}>{icon}</span><div><span>{label}</span><strong>{value}</strong>{detail}</div></div>;
   const ranking = (title: string, rows: { name: string; count: number; display?: string; onSelect?: () => void }[]) => <section className={styles.dashboardPanel}><h2><FaChartLine aria-hidden="true" />{title}</h2><div className={styles.popularList}>{rows.map((row, index) => {
     const content = <><span title={row.name}>{row.name}</span><div className={styles.popularTrack}><span style={{ width: (100 * row.count / Math.max(1, ...rows.map(r => r.count))) + "%" }} /></div><strong>{row.display ?? row.count}</strong></>;
     return row.onSelect ? <button type="button" key={index} className={styles.popularRow} style={{width:"100%",background:"transparent",borderTop:0,borderLeft:0,borderRight:0,color:"inherit",fontFamily:"inherit",textAlign:"left",padding:"0",cursor:"pointer",boxSizing:"border-box"}} aria-label={(pt ? "Ver agendamentos de " : "View appointments for ") + row.name} onClick={row.onSelect}>{content}</button> : <div className={styles.popularRow} key={index}>{content}</div>;
@@ -404,10 +432,12 @@ export default function AnaliseDados() {
     </header>
     {activeTab === "finance" && <>
       <section className={styles.dashboardMetrics}>
-        {metric(pt ? "Valor concluído" : "Completed value", dashboardMoney(recordedRevenue), <FaDollarSign />)}
-        {metric(pt ? "Ticket médio" : "Average ticket", dashboardMoney(averageTicket))}
-        {metric(pt ? "Valor agendado" : "Scheduled value", dashboardMoney(scheduled.reduce((sum, item) => sum + amount(item), 0)))}
-        {metric(pt ? "Valor cancelado" : "Cancelled value", dashboardMoney(cancelled.reduce((sum, item) => sum + amount(item), 0)))}
+        {metric(pt ? "Valor concluído" : "Completed value", dashboardMoney(recordedRevenue), <FaDollarSign />, comparison(recordedRevenue,previousRevenue))}
+        {metric(pt ? "Ticket médio" : "Average ticket", dashboardMoney(averageTicket), <FaChartLine />, comparison(averageTicket,previousTicket))}
+        {metric(pt ? "Valor recebido" : "Received value", dashboardMoney(receivedValue), <FaCheckCircle />, <span>{pt?"Pagamentos confirmados":"Confirmed payments"}</span>)}
+        {metric(pt ? "Valor a receber" : "Receivable value", dashboardMoney(pendingValue), <FaWallet />, <span>{pendingBookings.length} {pt?"pagamentos pendentes":"pending payments"}</span>)}
+        {metric(pt ? "Valor agendado" : "Scheduled value", dashboardMoney(scheduled.reduce((sum, item) => sum + amount(item), 0)), <FaCalendarAlt />, <span>{pt?"Agendamentos ativos":"Active appointments"}</span>)}
+        {metric(pt ? "Valor cancelado" : "Cancelled value", dashboardMoney(cancelled.reduce((sum, item) => sum + amount(item), 0)), <FaRegCalendarTimes />, <span>{cancelled.length} {pt?"cancelamentos":"cancellations"}</span>)}
       </section>
       <section className={styles.dashboardPanel}>
         <h2><FaChartLine aria-hidden="true" style={{color:"#34d399",background:"rgba(16,185,129,.14)"}}/>{pt?"Projeção financeira":"Financial projection"}</h2>
