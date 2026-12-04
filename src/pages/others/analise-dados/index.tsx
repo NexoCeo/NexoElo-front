@@ -142,50 +142,81 @@ function StatusDonut<K extends string>({title,icon,rows,total,centerLabel,pt,ava
   </section>;
 }
 
-function FinancialGoal({storageKey,revenue,monthly,pt,valid,money}:{storageKey:string;revenue:number;monthly:boolean;pt:boolean;valid:boolean;money:(value:number)=>string}) {
+function FinancialGoal({legacyKey,inicio,fim,professionalId,revenue,monthly,pt,valid,money}:{legacyKey:string;inicio:string;fim:string;professionalId:number;revenue:number;monthly:boolean;pt:boolean;valid:boolean;money:(value:number)=>string}) {
   const {showNotification}=useNotification();
-  const [goal,setGoal]=useState<number>(() => {
-    try {
-      const stored=Number(window.localStorage.getItem(storageKey));
-      return Number.isFinite(stored)&&stored>0?stored:0;
-    } catch { return 0; }
-  });
-  const [draft,setDraft]=useState(()=>goal>0?String(goal):"");
+  const [goal,setGoal]=useState(0);
+  const [draft,setDraft]=useState("");
   const [editing,setEditing]=useState(false);
+  const [loading,setLoading]=useState(true);
+  const [loadError,setLoadError]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const [retry,setRetry]=useState(0);
+  useEffect(()=>{
+    if(!valid){setLoading(false);setEditing(false);return;}
+    const controller=new AbortController();
+    setLoading(true);setLoadError(false);
+    api.get<{Valor:number|null}>("/MetaFinanceira",{params:{inicio,fim,profissionalId:professionalId},signal:controller.signal})
+      .then(({data})=>{
+        if(controller.signal.aborted)return;
+        const value=data.Valor===null?0:Number(data.Valor);
+        if(!Number.isFinite(value)||value<0)throw new Error("Invalid goal response");
+        setGoal(value);setDraft(value>0?String(value):"");
+      })
+      .catch(()=>{
+        if(controller.signal.aborted)return;
+        setLoadError(true);
+        showNotification({type:"error",title:pt?"Meta indisponível":"Goal unavailable",message:pt?"Não foi possível consultar a meta financeira. Tente novamente pela engrenagem.":"Could not load the financial goal. Retry using the settings icon."});
+      })
+      .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+    return ()=>controller.abort();
+  },[inicio,fim,professionalId,valid,retry,pt,showNotification]);
+  const openEditor=()=>{
+    if(loadError){setRetry(value=>value+1);return;}
+    let value=goal>0?String(goal):"";
+    // Offer a legacy browser-only value for explicit confirmation, never overwrite a server goal.
+    if(!value){try{const old=Number(window.localStorage.getItem(legacyKey));if(Number.isFinite(old)&&old>=0.01&&old<=999999999.99)value=String(old);}catch{/* Storage is optional. */}}
+    setDraft(value);setEditing(true);
+  };
   const settingsButton=useRef<HTMLButtonElement>(null);
-  const closeEditor=()=>{setEditing(false);setDraft(goal>0?String(goal):"");settingsButton.current?.focus();};
+  const closeEditor=()=>{if(saving)return;setEditing(false);setDraft(goal>0?String(goal):"");settingsButton.current?.focus();};
   const parsed=Number(draft);
-  const canSave=valid&&draft.trim()!==""&&Number.isFinite(parsed)&&parsed>=0.01&&parsed<=999999999.99&&Math.round(parsed*100)/100!==goal;
-  const percent=goal>0&&valid?Math.max(0,revenue/goal*100):0;
+  const ready=valid&&!loading&&!loadError;
+  const canSave=ready&&!saving&&draft.trim()!==""&&Number.isFinite(parsed)&&parsed>=0.01&&parsed<=999999999.99&&Math.round(parsed*100)/100!==goal;
+  const percent=goal>0&&ready?Math.max(0,revenue/goal*100):0;
   const filled=Math.min(100,percent);
   const remaining=Math.max(0,goal-revenue);
-  const percentLabel=goal>0&&valid?new Intl.NumberFormat(pt?"pt-BR":"en-US",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(percent/100):"—";
+  const percentLabel=goal>0&&ready?new Intl.NumberFormat(pt?"pt-BR":"en-US",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(percent/100):"—";
   return <section className={`${styles.dashboardPanel} ${styles.financialGoal}`}>
     <div className={styles.goalHeader}>
       <h2><FaBullseye aria-hidden="true"/>{pt?"Meta financeira":"Financial goal"}</h2>
-      <button ref={settingsButton} type="button" className={styles.goalSettings} aria-label={pt?"Configurar meta financeira":"Configure financial goal"} title={pt?"Configurar meta financeira":"Configure financial goal"} disabled={!valid} aria-haspopup="dialog" onClick={()=>{setDraft(goal>0?String(goal):"");setEditing(true);}}><FaCog aria-hidden="true"/></button>
+      <button ref={settingsButton} type="button" className={styles.goalSettings} aria-label={pt?"Configurar meta financeira":"Configure financial goal"} title={pt?"Configurar meta financeira":"Configure financial goal"} disabled={!valid||loading||saving} aria-haspopup="dialog" onClick={openEditor}><FaCog aria-hidden="true"/></button>
     </div>
-    <div className={styles.goalTarget}><span>{monthly?(pt?"Meta mensal":"Monthly goal"):(pt?"Meta do período":"Period goal")}</span><strong>{goal>0?money(goal):"—"}</strong></div>
-    {editing&&valid&&createPortal(<Modal open title={pt?"Configurar meta financeira":"Configure financial goal"} onClose={closeEditor}>
-    <form className={styles.goalForm} onSubmit={event=>{
+    <div className={styles.goalTarget}><span>{monthly?(pt?"Meta mensal":"Monthly goal"):(pt?"Meta do período":"Period goal")}</span><strong>{ready&&goal>0?money(goal):"—"}</strong></div>
+    {editing&&valid&&createPortal(<Modal open busy={saving} title={pt?"Configurar meta financeira":"Configure financial goal"} onClose={closeEditor}>
+    <form className={styles.goalForm} onSubmit={async event=>{
       event.preventDefault();
       if(!canSave)return;
       const next=Math.round(parsed*100)/100;
       if(next<=0)return;
+      setSaving(true);
       try{
-        window.localStorage.setItem(storageKey,String(next));
-        setGoal(next);setDraft(String(next));setEditing(false);settingsButton.current?.focus();
-        showNotification({type:"success",title:pt?"Meta salva":"Goal saved",message:pt?"Meta financeira atualizada neste navegador.":"Financial goal updated in this browser."});
+        const {data}=await api.put<{Valor:number}>("/MetaFinanceira",{Valor:next},{params:{inicio,fim,profissionalId:professionalId}});
+        const saved=Number(data.Valor);
+        if(!Number.isFinite(saved)||saved<=0)throw new Error("Invalid goal response");
+        setGoal(saved);setDraft(String(saved));setEditing(false);
+        try{window.localStorage.removeItem(legacyKey);}catch{/* The database is authoritative. */}
+        showNotification({type:"success",title:pt?"Meta salva":"Goal saved",message:pt?"Meta financeira atualizada com sucesso.":"Financial goal updated successfully."});
       }catch{
-        showNotification({type:"error",title:pt?"Não foi possível salvar":"Could not save",message:pt?"O armazenamento deste navegador está indisponível.":"Browser storage is unavailable."});
-      }
+        showNotification({type:"error",title:pt?"Não foi possível salvar":"Could not save",message:pt?"Não foi possível gravar a meta financeira. Tente novamente.":"Could not persist the financial goal. Try again."});
+      }finally{setSaving(false);}
+
     }}>
       <label>
         <span>{monthly?(pt?"Meta mensal (R$)":"Monthly goal (BRL)"):(pt?"Meta do período (R$)":"Period goal (BRL)")}</span>
-        <input autoFocus type="number" inputMode="decimal" min="0.01" max="999999999.99" step="0.01" placeholder={pt?"Informe sua meta":"Enter your goal"} value={draft} disabled={!valid} onChange={event=>setDraft(event.target.value)}/>
+        <input autoFocus type="number" inputMode="decimal" min="0.01" max="999999999.99" step="0.01" placeholder={pt?"Informe sua meta":"Enter your goal"} value={draft} disabled={!ready||saving} onChange={event=>setDraft(event.target.value)}/>
       </label>
       <div className={styles.goalActions}>
-        <button type="button" className={styles.goalCancel} onClick={closeEditor}>{pt?"Cancelar":"Cancel"}</button>
+        <button type="button" className={styles.goalCancel} disabled={saving} onClick={closeEditor}>{pt?"Cancelar":"Cancel"}</button>
         <button type="submit" disabled={!canSave}>{pt?"Salvar":"Save"}</button>
       </div>
     </form>
@@ -200,9 +231,9 @@ function FinancialGoal({storageKey,revenue,monthly,pt,valid,money}:{storageKey:s
     </div>
     <div className={styles.goalTotals}>
       <div><span>{pt?"Valor concluído":"Completed value"}</span><strong>{valid?money(revenue):"—"}</strong></div>
-      <div><span>{pt?"Falta atingir":"Remaining"}</span><strong>{goal>0&&valid?money(remaining):"—"}</strong></div>
+      <div><span>{pt?"Falta atingir":"Remaining"}</span><strong>{goal>0&&ready?money(remaining):"—"}</strong></div>
     </div>
-    <p className={styles.note}>{!valid?(pt?"Selecione um período válido.":"Select a valid period."):goal<=0?(pt?"Defina uma meta para acompanhar o progresso.":"Set a goal to track progress."):pt?"Meta do período e profissional selecionados. Salva neste navegador.":"Goal for the selected period and professional. Saved in this browser."}</p>
+    <p className={styles.note}>{!valid?(pt?"Selecione um período válido.":"Select a valid period."):!ready?"":goal<=0?(pt?"Defina uma meta para acompanhar o progresso.":"Set a goal to track progress."):pt?"Meta do período e profissional selecionados.":"Goal for the selected period and professional."}</p>
   </section>;
 }
 
@@ -517,7 +548,7 @@ export default function AnaliseDados() {
           <p className={styles.note} style={{borderTop:"1px solid var(--analysis-border)",paddingTop:12,marginTop:6}}>{pt?"Estimativa baseada nos serviços concluídos e nos agendamentos futuros ativos do período selecionado. Sujeita a alterações e cancelamentos. Não representa pagamentos confirmados.":"Estimate based on completed services and active future appointments in the selected period. Subject to changes and cancellations. Does not represent confirmed payments."}</p>
         </div>
       </section>
-        <FinancialGoal key={`nexoelo:financial-goal:v1:${usuario?.Papel}:${usuario?.Id}:${periodFilter}:${professionalFilter}`} storageKey={`nexoelo:financial-goal:v1:${usuario?.Papel}:${usuario?.Id}:${periodFilter}:${professionalFilter}`} revenue={recordedRevenue} monthly={filter.modoPeriodo==="month"} pt={pt} valid={periodoValido&&!erro} money={dashboardMoney}/>
+        <FinancialGoal key={`nexoelo:financial-goal:v1:${usuario?.Papel}:${usuario?.Id}:${periodFilter}:${professionalFilter}`} legacyKey={`nexoelo:financial-goal:v1:${usuario?.Papel}:${usuario?.Id}:${periodFilter}:${professionalFilter}`} inicio={range.inicio} fim={range.fim} professionalId={professionalFilter==="TODOS"?0:Number(professionalFilter)} revenue={recordedRevenue} monthly={filter.modoPeriodo==="month"} pt={pt} valid={periodoValido&&!erro} money={dashboardMoney}/>
       </div>
       <div className={styles.dashboardCharts} ref={interactiveChartsRef}>
       <section className={styles.dashboardPanel}>
