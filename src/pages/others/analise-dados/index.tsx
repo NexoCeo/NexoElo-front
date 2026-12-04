@@ -113,23 +113,27 @@ function StatusAppointmentsDetail({items,title,pt,onClose}:{items:Agendamento[];
   </Modal>;
 }
 
-function StatusDonut<K extends string>({title,icon,rows,total,centerLabel,pt,available=true,busy=false,onSelect,flush=false}:{title:string;icon:ReactNode;rows:{key:K;label:string;count:number;color:string;percent?:number}[];total:number;centerLabel:string;pt:boolean;available?:boolean;busy?:boolean;flush?:boolean;onSelect?:(key:K)=>void}) {
+function DonutRing<K extends string>({title,rows,total,centerLabel,pt,available=true,onSelect,formatValue=String,large=false}:{title:string;rows:{key:K;label:string;count:number;color:string}[];total:number;centerLabel:string;pt:boolean;available?:boolean;onSelect?:(key:K)=>void;formatValue?:(value:number)=>string;large?:boolean}) {
   let offset=0;
   const segments=rows.map(row=>{const start=offset;offset+=total?100*row.count/total:0;return {...row,start,end:offset};});
   const background=available&&total?`conic-gradient(${segments.map(row=>`${row.color} ${row.start}% ${row.end}%`).join(", ")})`:"var(--analysis-border)";
+  return <div className={styles.customerDonut} role="group" aria-label={available?rows.map(row=>row.label+": "+formatValue(row.count)).join(", "):pt?"Dados ainda indisponíveis":"Data not available yet"} style={{position:"relative",width:"100%",maxWidth:large?230:190,aspectRatio:"1",justifySelf:"center",borderRadius:"50%",background}}>
+          {available&&onSelect&&total>0&&<svg viewBox="0 0 100 100" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible"}} aria-label={title}>
+            {segments.map(row=>{const fraction=row.count/total;if(!fraction)return null;return <circle key={row.key} cx="50" cy="50" r="40.5" fill="none" stroke="transparent" strokeWidth="19" strokeLinecap="butt" pathLength="100" strokeDasharray={fraction===1?"100 0":`${fraction*100} ${100-fraction*100}`} strokeDashoffset={-row.start} transform="rotate(-90 50 50)" role="button" tabIndex={0} aria-label={row.label+": "+formatValue(row.count)} style={{cursor:"pointer",pointerEvents:"stroke",stroke:"transparent",strokeLinecap:"butt"}} onClick={()=>onSelect(row.key)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();onSelect(row.key);}}}/>;})}
+          </svg>}
+          <div style={{position:"absolute",pointerEvents:"none",inset:"19%",borderRadius:"50%",background:"var(--analysis-panel)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",textAlign:"center"}}>
+            <strong style={{fontSize:large?Math.min(25,220/Math.max(9,formatValue(total).length)): "clamp(20px, 5vw, 32px)",lineHeight:1.1,fontVariantNumeric:"tabular-nums",maxWidth:"95%",overflowWrap:"anywhere"}}>{available?formatValue(total):"—"}</strong>
+            <span style={{fontSize:11,color:"var(--analysis-muted)"}}>{centerLabel}</span>
+          </div>
+        </div>;
+}
+
+function StatusDonut<K extends string>({title,icon,rows,total,centerLabel,pt,available=true,busy=false,onSelect,flush=false}:{title:string;icon:ReactNode;rows:{key:K;label:string;count:number;color:string;percent?:number}[];total:number;centerLabel:string;pt:boolean;available?:boolean;busy?:boolean;flush?:boolean;onSelect?:(key:K)=>void}) {
   return <section className={`${styles.dashboardPanel} ${styles.customerProfile}`} style={{marginBottom:flush?0:16}}>
     <h2>{icon}{title}</h2>
     <div aria-busy={busy} aria-live="polite">
       <div className={styles.customerProfileChart} style={{display:"grid",gridTemplateColumns:"minmax(0, 1fr) minmax(0, 1.2fr)",alignItems:"center",gap:"clamp(8px, 3vw, 28px)",maxWidth:560,margin:"12px auto 0"}}>
-        <div className={styles.customerDonut} role="group" aria-label={available?rows.map(row=>row.label+": "+row.count).join(", "):pt?"Dados ainda indisponíveis":"Data not available yet"} style={{position:"relative",width:"100%",maxWidth:190,aspectRatio:"1",justifySelf:"center",borderRadius:"50%",background}}>
-          {available&&onSelect&&total>0&&<svg viewBox="0 0 100 100" style={{position:"absolute",inset:0,width:"100%",height:"100%",overflow:"visible"}} aria-label={title}>
-            {segments.map(row=>{const fraction=row.count/total;if(!fraction)return null;return <circle key={row.key} cx="50" cy="50" r="40.5" fill="none" stroke="transparent" strokeWidth="19" strokeLinecap="butt" pathLength="100" strokeDasharray={fraction===1?"100 0":`${fraction*100} ${100-fraction*100}`} strokeDashoffset={-row.start} transform="rotate(-90 50 50)" role="button" tabIndex={0} aria-label={row.label+": "+row.count} style={{cursor:"pointer",pointerEvents:"stroke",stroke:"transparent",strokeLinecap:"butt"}} onClick={()=>onSelect(row.key)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();onSelect(row.key);}}}/>;})}
-          </svg>}
-          <div style={{position:"absolute",pointerEvents:"none",inset:"19%",borderRadius:"50%",background:"var(--analysis-panel)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",textAlign:"center"}}>
-            <strong style={{fontSize:"clamp(20px, 5vw, 32px)",lineHeight:1.1,fontVariantNumeric:"tabular-nums"}}>{available?total:"—"}</strong>
-            <span style={{fontSize:11,color:"var(--analysis-muted)"}}>{centerLabel}</span>
-          </div>
-        </div>
+        <DonutRing title={title} rows={rows} total={total} centerLabel={centerLabel} pt={pt} available={available} onSelect={onSelect}/>
         <div style={{display:"grid",gap:12,minWidth:0}}>
           {rows.map(row=><div key={row.key} role={onSelect&&row.count>0?"button":undefined} tabIndex={onSelect&&row.count>0?0:undefined} onClick={()=>{if(row.count>0)onSelect?.(row.key);}} onKeyDown={event=>{if(onSelect&&row.count>0&&(event.key==="Enter"||event.key===" ")){event.preventDefault();onSelect(row.key);}}} style={{display:"grid",gridTemplateColumns:"10px minmax(0,1fr) auto",alignItems:"center",gap:7,fontSize:"clamp(10px, 2.9vw, 13px)",cursor:onSelect&&row.count>0?"pointer":"default"}}>
             <span aria-hidden="true" style={{width:10,height:10,borderRadius:"50%",background:row.color}}/>
@@ -139,6 +143,49 @@ function StatusDonut<K extends string>({title,icon,rows,total,centerLabel,pt,ava
         </div>
       </div>
     </div>
+  </section>;
+}
+
+type PaymentGroupKey = "received" | "pending" | "unknown" | "other";
+type PaymentGroup = {key:PaymentGroupKey;label:string;color:string;items:Agendamento[];value:number};
+function PaymentStatusCard({groups,total,pt,available,money,amount,resetKey}:{groups:PaymentGroup[];total:number;pt:boolean;available:boolean;money:(value:number)=>string;amount:(item:Agendamento)=>number;resetKey:string}) {
+  const [expanded,setExpanded]=useState<PaymentGroupKey|null>(null);
+  useEffect(()=>setExpanded(null),[resetKey]);
+  const toggle=(key:PaymentGroupKey)=>setExpanded(current=>current===key?null:key);
+  const title=pt?"Situação dos pagamentos":"Payment status";
+  return <section className={styles.dashboardPanel}>
+    <h2><FaDollarSign aria-hidden="true"/>{title}</h2>
+    <div style={{display:"grid",justifyItems:"center",margin:"12px 0 20px",minWidth:0}}>
+      <DonutRing title={title} rows={groups.map(group=>({key:group.key,label:group.label,color:group.color,count:group.value}))} total={total} centerLabel={pt?"Total concluído":"Total completed"} pt={pt} available={available} formatValue={money} large onSelect={toggle}/>
+    </div>
+    <div className={styles.latestCards}>
+      {groups.map(group=>{
+        const open=available&&expanded===group.key&&group.items.length>0;
+        const count=group.items.length;
+        const countLabel=group.key==="unknown"||group.key==="other"?(pt?(count===1?"registro":"registros"):(count===1?"record":"records")):(pt?(count===1?"pagamento":"pagamentos"):(count===1?"payment":"payments"));
+        return <article className={styles.latestCard} key={group.key}>
+          <button type="button" className={styles.latestCardToggle} disabled={!available||count===0} style={{cursor:available&&count>0?"pointer":"default"}} aria-expanded={open} onClick={()=>toggle(group.key)}>
+            <span style={{display:"flex",alignItems:"center",gap:9,minWidth:0}}>
+              <span aria-hidden="true" style={{width:10,height:10,borderRadius:"50%",background:group.color,flexShrink:0}}/>
+              <span className={styles.latestCardIdentity}><strong style={{color:group.color}}>{group.label}</strong><time>{available?count+" "+countLabel:"—"}</time></span>
+            </span>
+            <span className={styles.latestCardState}><strong style={{fontSize:13,fontVariantNumeric:"tabular-nums"}}>{available?money(group.value):"—"}</strong>{available&&count>0&&<FaChevronDown aria-hidden="true" style={{transform:open?"rotate(180deg)":undefined}}/>}</span>
+          </button>
+          {open&&<div className={styles.latestCardDetails} style={{maxHeight:280,overflowY:"auto"}}>
+            {[...group.items].sort((a,b)=>b.DataAgendamento.localeCompare(a.DataAgendamento)).map(item=><div key={item.Id} style={{borderBottom:"1px solid var(--analysis-border)",paddingBottom:8}}>
+              <span style={{display:"grid",gap:4,minWidth:0,overflowWrap:"anywhere"}}>
+                <strong>{formatPersonName(item.ClienteNome)||`Cliente #${item.ClienteId}`}</strong>
+                <span>{item.ServicoNome||"—"}</span>
+                <span>{new Intl.DateTimeFormat(pt?"pt-BR":"en-GB",{dateStyle:"short",timeStyle:"short"}).format(new Date(item.DataAgendamento))}</span>
+                {group.key==="other"&&<span>{item.StatusPagamento}</span>}
+              </span>
+              <strong style={{flexShrink:0}}>{money(amount(item))}</strong>
+            </div>)}
+          </div>}
+        </article>;
+      })}
+    </div>
+    <p className={styles.note}>{pt?"Valores dos serviços concluídos, agrupados pela situação de pagamento registrada. Valores sem confirmação não representam pagamentos recebidos.":"Completed service values grouped by recorded payment status. Unconfirmed values do not represent received payments."}</p>
   </section>;
 }
 
@@ -403,6 +450,15 @@ export default function AnaliseDados() {
   const pendingBookings = concludedHistory.filter(item => paymentStatus(item)==="PENDENTE");
   const receivedValue = paidBookings.reduce((sum,item)=>sum+amount(item),0);
   const pendingValue = pendingBookings.reduce((sum,item)=>sum+amount(item),0);
+  const unknownBookings = concludedHistory.filter(item => ["","NAO_INFORMADO","NÃO INFORMADO","NAO INFORMADO","UNKNOWN","NÃO_INFORMADO"].includes(paymentStatus(item)));
+  const knownPaymentIds = new Set([...paidBookings,...pendingBookings,...unknownBookings].map(item=>item.Id));
+  const otherPayments = concludedHistory.filter(item=>!knownPaymentIds.has(item.Id));
+  const paymentGroups:PaymentGroup[] = [
+    {key:"received",label:pt?"Recebidos":"Received",color:"#10b981",items:paidBookings,value:receivedValue},
+    {key:"pending",label:pt?"Pendentes":"Pending",color:"#f59e0b",items:pendingBookings,value:pendingValue},
+    {key:"unknown",label:pt?"Não informados":"Not specified",color:"#94a3b8",items:unknownBookings,value:unknownBookings.reduce((sum,item)=>sum+amount(item),0)},
+  ];
+  if(otherPayments.length)paymentGroups.push({key:"other",label:pt?"Outras situações":"Other statuses",color:"#a78bfa",items:otherPayments,value:otherPayments.reduce((sum,item)=>sum+amount(item),0)});
   const previousCompleted = (() => {
     if (!periodoValido) return [];
     const start = new Date(range.inicio+"T12:00:00");
@@ -565,7 +621,7 @@ export default function AnaliseDados() {
           })}
         </div>
       </section>
-        <section className={styles.dashboardPanel}><h2><FaDollarSign />{pt ? "Situação dos pagamentos" : "Payment status"}</h2><div className={styles.popularList} style={{display:"grid",gap:10}}>{[...new Set(concludedHistory.map(item => item.StatusPagamento || (pt ? "Não informado" : "Unknown")))].map(status => <div className={styles.detailService} key={status}><span>{status}</span><strong>{concludedHistory.filter(item => (item.StatusPagamento || (pt ? "Não informado" : "Unknown")) === status).length}</strong></div>)}</div><p className={styles.note}>{pt ? "Valores de serviços registrados não equivalem a pagamentos confirmados." : "Recorded service values are not confirmed payments."}</p></section>
+        <PaymentStatusCard groups={paymentGroups} total={recordedRevenue} pt={pt} available={periodoValido&&!erro} money={dashboardMoney} amount={amount} resetKey={periodFilter+":"+professionalFilter}/>
       </div>
       <section className={styles.dashboardPanel}>
         <div className={styles.revenueTitle}><h2><FaDollarSign aria-hidden="true"/>{pt?"Valor concluído por serviço":"Completed value by service"}</h2><strong>{dashboardMoney(recordedRevenue)}</strong></div>
