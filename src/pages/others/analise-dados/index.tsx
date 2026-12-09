@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import api from "@/services/api";
 import { formatPersonName } from "@/context/UserContext";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { FaChartLine, FaUsers, FaCalendarAlt, FaDollarSign, FaLayerGroup, FaChevronDown, FaChevronRight, FaRegCalendarTimes, FaWallet, FaStar, FaCheckCircle, FaBullseye, FaCog, FaUserPlus, FaSyncAlt, FaUserClock } from "react-icons/fa";
+import { FaChartLine, FaUsers, FaCalendarAlt, FaDollarSign, FaLayerGroup, FaChevronDown, FaChevronRight, FaRegCalendarTimes, FaWallet, FaStar, FaCheckCircle, FaBullseye, FaCog, FaUserPlus, FaSyncAlt, FaUserClock, FaTrophy, FaCrown, FaHeart } from "react-icons/fa";
 import { useTheme } from "@/context/ThemeContext";
 import { useUser } from "@/context/UserContext";
 import { listarHistoricoAgendamentos } from "@/services/agendamento-service";
@@ -322,20 +322,27 @@ function groupReturnCustomers(history:Agendamento[],professional:string,today:st
 
 }
 
+function returnPattern(customer:ReturnCustomer) {
+  const dates=[...new Set(customer.visits.map(item=>dataLocal(new Date(item.DataAgendamento))))].sort();
+  if(dates.length<3)return null;
+  const intervals=dates.slice(1).map((date,index)=>(Date.parse(date)-Date.parse(dates[index]))/86400000);
+  const sum=intervals.reduce((total,days)=>total+days,0);
+  const usual=sum/intervals.length;
+  if(!Number.isFinite(usual)||usual<=0)return null;
+  const status=customer.days>usual?"late":customer.days>=usual*0.8?"near":"expected";
+  return {sum,count:intervals.length,status};
+}
+
 function RecurrenceIntelligence({customers,pt,available}:{customers:ReturnCustomer[];pt:boolean;available:boolean}) {
   const stats=useMemo(()=>{
     let intervalSum=0,intervalCount=0,eligible=0,expected=0,near=0,late=0;
     for(const customer of customers){
-      // Multiple services on the same date do not constitute a return.
-      const dates=[...new Set(customer.visits.map(item=>dataLocal(new Date(item.DataAgendamento))))].sort();
-      if(dates.length<3)continue;
-      const intervals=dates.slice(1).map((date,index)=>(Date.parse(date)-Date.parse(dates[index]))/86400000);
-      const sum=intervals.reduce((total,days)=>total+days,0);
-      const usual=sum/intervals.length;
-      if(!Number.isFinite(usual)||usual<=0)continue;
-      intervalSum+=sum;intervalCount+=intervals.length;eligible++;
-      if(customer.days>usual)late++;
-      else if(customer.days>=usual*0.8)near++;
+      const pattern=returnPattern(customer);
+      if(!pattern)continue;
+      const {sum,count,status}=pattern;
+      intervalSum+=sum;intervalCount+=count;eligible++;
+      if(status==="late")late++;
+      else if(status==="near")near++;
       else expected++;
     }
     return {eligible,average:intervalCount?intervalSum/intervalCount:null,expected,near,late};
@@ -367,6 +374,24 @@ function RecurrenceIntelligence({customers,pt,available}:{customers:ReturnCustom
     </div>
     <p className={styles.note}>{pt?"Base: "+(available?stats.eligible:"—")+" clientes com pelo menos 3 datas de atendimento concluído. Próximos: de 80% a 100% do intervalo habitual; atrasados: acima de 100%. Considera o histórico disponível até hoje e o profissional selecionado.":"Base: "+(available?stats.eligible:"—")+" customers with at least 3 distinct completed visit dates. Approaching: 80% to 100% of usual interval; overdue: above 100%. Uses available history up to today and the selected professional."}</p>
   </section>;
+}
+
+function CustomerHistoryModal({selected,pt,money,formatDate,onClose,showReturn=false}:{selected:ReturnCustomer;pt:boolean;money:(value:number)=>string;formatDate:(value:string)=>string;onClose:()=>void;showReturn?:boolean}) {
+  const amount=(item:Agendamento)=>Number(item.ValorServico??item.Valor??0)||0;
+  return createPortal(<Modal open title={selected.name} onClose={onClose}>
+      <div style={{display:"grid",gap:12}}>
+        {showReturn&&<p>{pt?`Há ${selected.days} dias sem retornar`:`${selected.days} days without returning`}</p>}
+        <p>{pt?"Atendimentos concluídos":"Completed appointments"}: <strong>{selected.visits.length}</strong></p>
+        <p>{pt?"Valor total concluído":"Total completed value"}: <strong>{money(selected.visits.reduce((sum,item)=>sum+amount(item),0))}</strong></p>
+        <div className={styles.profileHistory}>
+          {selected.visits.map(item=><article key={item.Id} style={{border:"1px solid var(--theme-bottom)",borderRadius:10,padding:12,display:"grid",gap:5,overflowWrap:"anywhere"}}>
+            <strong>{item.ServicoNome||"—"}</strong>
+            <span>{formatDate(item.DataAgendamento)}</span>
+            <strong>{money(amount(item))}</strong>
+          </article>)}
+        </div>
+      </div>
+    </Modal>,document.body);
 }
 
 function ReturnOpportunities({customers,professional,pt,available,money,formatDate}:{customers:ReturnCustomer[];professional:string;pt:boolean;available:boolean;money:(value:number)=>string;formatDate:(value:string)=>string}) {
@@ -410,26 +435,43 @@ function ReturnOpportunities({customers,professional,pt,available,money,formatDa
       })}
     </div>:<p className={styles.dashboardEmpty}>{available?(pt?"Nenhum cliente identificado para este intervalo.":"No customers identified for this interval."):(pt?"Histórico indisponível.":"History unavailable.")}</p>}
     <p className={styles.note}>{pt?"Considera o último atendimento concluído até hoje no histórico disponível, conforme o profissional selecionado. Este indicador não é limitado pelo filtro de período.":"Uses the latest completed visit up to today in the available history, for the selected professional. This indicator is not restricted by the period filter."}</p>
-    {selected&&createPortal(<Modal open title={selected.name} onClose={()=>setProfile(null)}>
-      <div style={{display:"grid",gap:12}}>
-        <p>{pt?`Há ${selected.days} dias sem retornar`:`${selected.days} days without returning`}</p>
-        <p>{pt?"Atendimentos concluídos":"Completed appointments"}: <strong>{selected.visits.length}</strong></p>
-        <p>{pt?"Valor total concluído":"Total completed value"}: <strong>{money(selected.visits.reduce((sum,item)=>sum+amount(item),0))}</strong></p>
-        <div className={styles.profileHistory}>
-          {selected.visits.map(item=><article key={item.Id} style={{border:"1px solid var(--theme-bottom)",borderRadius:10,padding:12,display:"grid",gap:5,overflowWrap:"anywhere"}}>
-            <strong>{item.ServicoNome||"—"}</strong>
-            <span>{formatDate(item.DataAgendamento)}</span>
-            <strong>{money(amount(item))}</strong>
-          </article>)}
-        </div>
-      </div>
-    </Modal>,document.body)}
+    {selected&&<CustomerHistoryModal selected={selected} pt={pt} money={money} formatDate={formatDate} onClose={()=>setProfile(null)} showReturn/>}
   </section>;
 }
 
-function CustomerReturnPanels({history,professional,pt,available,money,formatDate}:{history:Agendamento[];professional:string;pt:boolean;available:boolean;money:(value:number)=>string;formatDate:(value:string)=>string}) {
-  const today=dataLocal(new Date());
-  const customers=useMemo(()=>groupReturnCustomers(history,professional,today),[history,professional,today]);
+function CustomerRankingCard({customers,pt,available,money,formatDate,resetKey}:{customers:ReturnCustomer[];pt:boolean;available:boolean;money:(value:number)=>string;formatDate:(value:string)=>string;resetKey:string}) {
+  const [mode,setMode]=useState<"value"|"count">("value");
+  const [selectedId,setSelectedId]=useState<number|null>(null);
+  const listRef=useRef<HTMLDivElement>(null);
+  const rows=useMemo(()=>customers.map(customer=>({customer,count:customer.visits.length,value:customer.visits.reduce((sum,item)=>sum+(Number(item.ValorServico??item.Valor??0)||0),0)})).sort((a,b)=>(mode==="value"?b.value-a.value||b.count-a.count:b.count-a.count||b.value-a.value)||a.customer.id-b.customer.id),[customers,mode]);
+  const maximum=rows.reduce((max,row)=>Math.max(max,mode==="value"?row.value:row.count),0);
+  const selected=available?rows.find(row=>row.customer.id===selectedId)?.customer:undefined;
+  useEffect(()=>{setSelectedId(null);listRef.current?.scrollTo({top:0});},[resetKey,mode]);
+  return <section className={styles.dashboardPanel}>
+    <h2><FaTrophy aria-hidden="true"/>{pt?"Ranking de clientes":"Customer ranking"}</h2>
+    <div className={styles.returnFilters} role="group" aria-label={pt?"Ordenar ranking":"Rank by"}>
+      <button type="button" aria-pressed={mode==="value"} onClick={()=>setMode("value")}>{pt?"Valor concluído":"Completed value"}</button>
+      <button type="button" aria-pressed={mode==="count"} onClick={()=>setMode("count")}>{pt?"Atendimentos":"Appointments"}</button>
+    </div>
+    {available&&rows.length>0?<div ref={listRef} className={`${styles.serviceRanking} ${styles.returnList} ${styles.customerRankingList}`} tabIndex={0} role="region" aria-label={pt?"Clientes classificados":"Ranked customers"}>
+      {rows.map((row,index)=>{
+        const value=mode==="value"?row.value:row.count;
+        const percentage=maximum>0?Math.max(0,Math.min(100,value/maximum*100)):0;
+        return <button type="button" key={row.customer.id} className={`${styles.serviceRankingItem} ${styles.customerRankingItem}`} onClick={()=>setSelectedId(row.customer.id)}>
+          <div className={styles.customerRankingHeading}>
+            <span className={styles.customerRankPosition}>{String(index+1).padStart(2,"0")}</span>
+            <span className={styles.latestCardIdentity}><strong>{row.customer.name}</strong><small>{mode==="value"?row.count+" "+(pt?"atendimentos":"appointments"):money(row.value)}</small></span>
+            <strong>{mode==="value"?money(row.value):row.count}</strong><FaChevronRight aria-hidden="true"/>
+          </div>
+          <div className={styles.popularTrack} aria-hidden="true"><span style={{width:percentage+"%",background:mode==="value"?"#10b981":undefined}}/></div>
+        </button>;
+      })}
+    </div>:<p className={styles.dashboardEmpty}>{available?(pt?"Sem dados no período.":"No data for this period."):(pt?"Dados indisponíveis.":"Data unavailable.")}</p>}
+    {selected&&<CustomerHistoryModal selected={selected} pt={pt} money={money} formatDate={formatDate} onClose={()=>setSelectedId(null)}/>}
+  </section>;
+}
+
+function CustomerReturnPanels({customers,professional,pt,available,money,formatDate}:{customers:ReturnCustomer[];professional:string;pt:boolean;available:boolean;money:(value:number)=>string;formatDate:(value:string)=>string}) {
   return <div className={styles.dashboardCharts}>
     <ReturnOpportunities customers={customers} professional={professional} pt={pt} available={available} money={money} formatDate={formatDate}/>
     <RecurrenceIntelligence customers={customers} pt={pt} available={available}/>
@@ -774,6 +816,17 @@ export default function AnaliseDados() {
     return () => { active = false; };
   }, [activeTab, permitido, usuario?.Id, range.inicio, range.fim, periodoValido, professionalFilter]);
   const customerEvolution=useMemo(()=>activeTab==="customers"&&periodoValido&&!erro?buildCustomerEvolution(historico,range.inicio,range.fim,professionalFilter,pt):[],[activeTab,periodoValido,erro,historico,range.inicio,range.fim,professionalFilter,pt]);
+  const customerToday=dataLocal(new Date());
+  const returnCustomers=useMemo(()=>activeTab==="customers"&&!erro?groupReturnCustomers(historico,professionalFilter,customerToday):[],[activeTab,erro,historico,professionalFilter,customerToday]);
+  const rankingCustomers=useMemo(()=>activeTab==="customers"&&periodoValido&&!erro?groupReturnCustomers(concludedHistory,"TODOS",customerToday):[],[activeTab,periodoValido,erro,concludedHistory,customerToday]);
+  const customerHighlights=useMemo(()=>{
+    const positive=rankingCustomers.map(customer=>customer.visits.reduce((sum,item)=>sum+(Number(item.ValorServico??item.Valor??0)||0),0)).filter(value=>value>0).sort((a,b)=>b-a);
+    const vipThreshold=positive[Math.ceil(positive.length*0.2)-1];
+    const vip=vipThreshold===undefined?0:positive.filter(value=>value>=vipThreshold).length;
+    const loyal=rankingCustomers.filter(customer=>new Set(customer.visits.map(item=>dataLocal(new Date(item.DataAgendamento)))).size>=3).length;
+    const patterns=returnCustomers.map(returnPattern).filter(pattern=>pattern!==null);
+    return {vip,loyal,risk:patterns.filter(pattern=>pattern?.status==="late").length,eligible:patterns.length};
+  },[rankingCustomers,returnCustomers]);
   const customerSegments = recurrence ?? { recurring:0, fresh:0, inactive:0, total:0, recurringPercent:0, freshPercent:0, inactivePercent:0 };
   useEffect(() => { setSegmentDetail(null); }, [activeTab, periodFilter, professionalFilter, usuario?.Id]);
   const segmentRows = [
@@ -907,7 +960,19 @@ export default function AnaliseDados() {
       <CustomerEvolutionCard points={customerEvolution} pt={pt} available={periodoValido&&!erro} resetKey={periodFilter+":"+professionalFilter}/>
       </div>
       <div className={styles.dashboardCharts}>{ranking(pt ? "Clientes por atendimentos" : "Customers by appointments", [...customers.values()].sort((a,b) => b.count-a.count))}{ranking(pt ? "Clientes por valor concluído" : "Customers by completed value", [...customers.values()].sort((a,b) => b.value-a.value).map(row => ({name:row.name,count:row.value,display:dashboardMoney(row.value)})))}</div>
-      <CustomerReturnPanels history={historico} professional={professionalFilter} pt={pt} available={!erro} money={dashboardMoney} formatDate={formatarHorario}/>
+      <CustomerReturnPanels customers={returnCustomers} professional={professionalFilter} pt={pt} available={!erro} money={dashboardMoney} formatDate={formatarHorario}/>
+      <div className={styles.dashboardCharts}>
+        <CustomerRankingCard customers={rankingCustomers} pt={pt} available={periodoValido&&!erro} money={dashboardMoney} formatDate={formatarHorario} resetKey={periodFilter+":"+professionalFilter}/>
+        <section className={styles.customerHighlightPanel} aria-label={pt?"Segmentação de clientes":"Customer segmentation"}>
+          <div className={`${styles.dashboardMetrics} ${styles.customerHighlights}`}>
+            {metric(pt?"Clientes VIP":"VIP customers",periodoValido&&!erro?customerHighlights.vip:"—",<FaCrown/>,<span>{pt?"Maior valor acumulado":"Highest accumulated value"}</span>)}
+            {metric(pt?"Clientes fiéis":"Loyal customers",periodoValido&&!erro?customerHighlights.loyal:"—",<FaHeart/>,<span>{pt?"Alta frequência de retorno":"High return frequency"}</span>)}
+            {metric(pt?"Novos clientes":"New customers",recurrence?.fresh??"—",<FaUserPlus/>,<span>{pt?"Primeiro atendimento":"First appointment"}</span>)}
+            {metric(pt?"Em risco de inatividade":"At risk of inactivity",!erro&&customerHighlights.eligible>0?customerHighlights.risk:"—",<FaUserClock/>,<span>{pt?"Retorno habitual atrasado":"Overdue habitual return"}</span>)}
+          </div>
+          <p className={styles.note}>{pt?"VIP: 20% dos clientes com maior valor concluído positivo (inclui empates). Fiéis: 3 ou mais datas de atendimento concluído no período. Risco: retorno acima do intervalo habitual, com histórico suficiente até hoje. Os grupos podem se sobrepor.":"VIP: top 20% by positive completed value (including ties). Loyal: at least 3 distinct completed visit dates in the period. Risk: beyond usual return interval, with sufficient history up to today. Groups may overlap."}</p>
+        </section>
+      </div>
     </>}
     {activeTab === "team" && <>
       <section className={styles.dashboardMetrics}>
