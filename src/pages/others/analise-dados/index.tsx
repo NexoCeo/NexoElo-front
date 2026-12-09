@@ -299,13 +299,9 @@ function CustomerEvolutionCard({points,pt,available,resetKey}:{points:CustomerEv
   </section>;
 }
 
-function ReturnOpportunities({history,professional,pt,available,money,formatDate}:{history:Agendamento[];professional:string;pt:boolean;available:boolean;money:(value:number)=>string;formatDate:(value:string)=>string}) {
-  const [threshold,setThreshold]=useState(30);
-  const [expanded,setExpanded]=useState<number|null>(null);
-  const [profile,setProfile]=useState<number|null>(null);
-  const today=dataLocal(new Date());
-  const listRef=useRef<HTMLDivElement>(null);
-  const customers=useMemo(()=>{
+type ReturnCustomer = {id:number;visits:Agendamento[];last:Agendamento;days:number;name:string};
+
+function groupReturnCustomers(history:Agendamento[],professional:string,today:string):ReturnCustomer[] {
     const grouped=new Map<number,Agendamento[]>();
     const seen=new Set<number>();
     for(const item of history){
@@ -323,7 +319,61 @@ function ReturnOpportunities({history,professional,pt,available,money,formatDate
       const days=Math.round((Date.parse(today)-Date.parse(dataLocal(new Date(last.DataAgendamento))))/86400000);
       return {id,visits,last,days,name:formatPersonName(last.ClienteNome)||"#"+id};
     }).sort((a,b)=>b.days-a.days||a.id-b.id);
-  },[history,professional,today]);
+
+}
+
+function RecurrenceIntelligence({customers,pt,available}:{customers:ReturnCustomer[];pt:boolean;available:boolean}) {
+  const stats=useMemo(()=>{
+    let intervalSum=0,intervalCount=0,eligible=0,expected=0,near=0,late=0;
+    for(const customer of customers){
+      // Multiple services on the same date do not constitute a return.
+      const dates=[...new Set(customer.visits.map(item=>dataLocal(new Date(item.DataAgendamento))))].sort();
+      if(dates.length<3)continue;
+      const intervals=dates.slice(1).map((date,index)=>(Date.parse(date)-Date.parse(dates[index]))/86400000);
+      const sum=intervals.reduce((total,days)=>total+days,0);
+      const usual=sum/intervals.length;
+      if(!Number.isFinite(usual)||usual<=0)continue;
+      intervalSum+=sum;intervalCount+=intervals.length;eligible++;
+      if(customer.days>usual)late++;
+      else if(customer.days>=usual*0.8)near++;
+      else expected++;
+    }
+    return {eligible,average:intervalCount?intervalSum/intervalCount:null,expected,near,late};
+  },[customers]);
+  const ready=available&&stats.eligible>0;
+  const locale=pt?"pt-BR":"en-US";
+  const percent=(count:number)=>ready?count/stats.eligible*100:0;
+  const percentLabel=(count:number)=>ready?new Intl.NumberFormat(locale,{style:"percent",maximumFractionDigits:1}).format(count/stats.eligible):"—";
+  const rows=[
+    {key:"expected",label:pt?"Retorno dentro do esperado":"Within expected interval",count:stats.expected,color:"#10b981"},
+    {key:"near",label:pt?"Próximos do retorno":"Approaching return",count:stats.near,color:"#38bdf8"},
+    {key:"late",label:pt?"Retorno atrasado":"Overdue return",count:stats.late,color:"#f59e0b"}
+  ];
+  return <section className={`${styles.dashboardPanel} ${styles.recurrenceIntelligence}`}>
+    <h2><FaSyncAlt aria-hidden="true"/>{pt?"Inteligência de recorrência":"Recurrence intelligence"}</h2>
+    <div className={styles.recurrenceAverage}>
+      <span>{pt?"Intervalo médio entre atendimentos":"Average interval between appointments"}</span>
+      <strong>{ready&&stats.average!==null?new Intl.NumberFormat(locale,{style:"unit",unit:"day",unitDisplay:"long",maximumFractionDigits:1}).format(stats.average):"—"}</strong>
+    </div>
+    <div className={styles.recurrenceBars}>
+      {rows.map(row=><div className={styles.recurrenceBar} key={row.key}>
+        <div><span>{row.label}</span><strong title={ready?String(row.count)+" / "+stats.eligible:undefined}>{percentLabel(row.count)}</strong></div>
+        <div className={styles.popularTrack} role={ready?"progressbar":undefined} aria-label={row.label} aria-valuemin={ready?0:undefined} aria-valuemax={ready?100:undefined} aria-valuenow={ready?percent(row.count):undefined}><span style={{width:percent(row.count)+"%",background:row.color}}/></div>
+      </div>)}
+    </div>
+    <div className={styles.recurrenceInsight}>
+      <strong><FaBullseye aria-hidden="true"/>{pt?"Oportunidade de retorno":"Return opportunity"}</strong>
+      <p>{!available?(pt?"Histórico indisponível.":"History unavailable."):!ready?(pt?"Ainda não há clientes com histórico suficiente para estimar o retorno habitual.":"There are not enough customer visits to estimate a usual return interval."):(pt?percentLabel(stats.late)+" dos clientes com histórico suficiente ultrapassaram seu intervalo habitual de retorno.":percentLabel(stats.late)+" of customers with sufficient history have exceeded their usual return interval.")}</p>
+    </div>
+    <p className={styles.note}>{pt?"Base: "+(available?stats.eligible:"—")+" clientes com pelo menos 3 datas de atendimento concluído. Próximos: de 80% a 100% do intervalo habitual; atrasados: acima de 100%. Considera o histórico disponível até hoje e o profissional selecionado.":"Base: "+(available?stats.eligible:"—")+" customers with at least 3 distinct completed visit dates. Approaching: 80% to 100% of usual interval; overdue: above 100%. Uses available history up to today and the selected professional."}</p>
+  </section>;
+}
+
+function ReturnOpportunities({customers,professional,pt,available,money,formatDate}:{customers:ReturnCustomer[];professional:string;pt:boolean;available:boolean;money:(value:number)=>string;formatDate:(value:string)=>string}) {
+  const [threshold,setThreshold]=useState(30);
+  const [expanded,setExpanded]=useState<number|null>(null);
+  const [profile,setProfile]=useState<number|null>(null);
+  const listRef=useRef<HTMLDivElement>(null);
   const rows=customers.filter(customer=>customer.days>=threshold);
   const selected=available?rows.find(customer=>customer.id===profile):undefined;
   const amount=(item:Agendamento)=>Number(item.ValorServico??item.Valor??0)||0;
@@ -375,6 +425,15 @@ function ReturnOpportunities({history,professional,pt,available,money,formatDate
       </div>
     </Modal>,document.body)}
   </section>;
+}
+
+function CustomerReturnPanels({history,professional,pt,available,money,formatDate}:{history:Agendamento[];professional:string;pt:boolean;available:boolean;money:(value:number)=>string;formatDate:(value:string)=>string}) {
+  const today=dataLocal(new Date());
+  const customers=useMemo(()=>groupReturnCustomers(history,professional,today),[history,professional,today]);
+  return <div className={styles.dashboardCharts}>
+    <ReturnOpportunities customers={customers} professional={professional} pt={pt} available={available} money={money} formatDate={formatDate}/>
+    <RecurrenceIntelligence customers={customers} pt={pt} available={available}/>
+  </div>;
 }
 
 function FinancialGoal({legacyKey,inicio,fim,professionalId,revenue,monthly,pt,valid,money}:{legacyKey:string;inicio:string;fim:string;professionalId:number;revenue:number;monthly:boolean;pt:boolean;valid:boolean;money:(value:number)=>string}) {
@@ -848,7 +907,7 @@ export default function AnaliseDados() {
       <CustomerEvolutionCard points={customerEvolution} pt={pt} available={periodoValido&&!erro} resetKey={periodFilter+":"+professionalFilter}/>
       </div>
       <div className={styles.dashboardCharts}>{ranking(pt ? "Clientes por atendimentos" : "Customers by appointments", [...customers.values()].sort((a,b) => b.count-a.count))}{ranking(pt ? "Clientes por valor concluído" : "Customers by completed value", [...customers.values()].sort((a,b) => b.value-a.value).map(row => ({name:row.name,count:row.value,display:dashboardMoney(row.value)})))}</div>
-      <ReturnOpportunities history={historico} professional={professionalFilter} pt={pt} available={!erro} money={dashboardMoney} formatDate={formatarHorario}/>
+      <CustomerReturnPanels history={historico} professional={professionalFilter} pt={pt} available={!erro} money={dashboardMoney} formatDate={formatarHorario}/>
     </>}
     {activeTab === "team" && <>
       <section className={styles.dashboardMetrics}>
