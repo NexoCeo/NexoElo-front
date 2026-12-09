@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { FaCalendarAlt, FaChartBar, FaChartLine, FaClock, FaHome, FaTimes, FaTools, FaWhatsapp, FaCreditCard, FaCog, FaChevronDown, FaChevronUp, FaUsers, FaBullhorn } from "react-icons/fa";
+import { FaCalendarAlt, FaChartPie, FaFileAlt, FaChartLine, FaClock, FaHome, FaTimes, FaTools, FaWhatsapp, FaCreditCard, FaCog, FaChevronDown, FaChevronUp, FaUsers, FaBullhorn } from "react-icons/fa";
 import styles from "./style.module.css";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -148,11 +148,11 @@ export default function Sidebar({ isMenuOpen, closeMenu }: SidebarProps) {
               </button>
               {analyticsExpanded && <div id="analytics-submenu" className={styles.analyticsChildren}>
                 {analiseLiberada && <NavLink to={`${analyticsPath}/metricas`} className={linkClassName} onClick={closeMenu}>
-                  <FaChartBar className={styles.navIcon} aria-hidden="true" />
+                  <FaChartPie className={styles.navIcon} aria-hidden="true" />
                   <span>{t("nav.metrics")}</span>
                 </NavLink>}
                 {relatoriosLiberados && <NavLink to={reportsPath} end className={linkClassName} onClick={closeMenu}>
-                  <FaChartBar className={styles.navIcon} aria-hidden="true" />
+                  <FaFileAlt className={styles.navIcon} aria-hidden="true" />
                   <span>{t("nav.reports")}</span>
                 </NavLink>}
                 {whatsAppLiberado && <div className={styles.analyticsGroup}>
