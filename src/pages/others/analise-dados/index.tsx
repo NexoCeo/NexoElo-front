@@ -299,6 +299,84 @@ function CustomerEvolutionCard({points,pt,available,resetKey}:{points:CustomerEv
   </section>;
 }
 
+function ReturnOpportunities({history,professional,pt,available,money,formatDate}:{history:Agendamento[];professional:string;pt:boolean;available:boolean;money:(value:number)=>string;formatDate:(value:string)=>string}) {
+  const [threshold,setThreshold]=useState(30);
+  const [expanded,setExpanded]=useState<number|null>(null);
+  const [profile,setProfile]=useState<number|null>(null);
+  const today=dataLocal(new Date());
+  const listRef=useRef<HTMLDivElement>(null);
+  const customers=useMemo(()=>{
+    const grouped=new Map<number,Agendamento[]>();
+    const seen=new Set<number>();
+    for(const item of history){
+      if(item.Status?.trim().toUpperCase()!=="CONCLUIDO"||!Number.isInteger(item.ClienteId)||item.ClienteId<=0||seen.has(item.Id))continue;
+      if(professional!=="TODOS"&&String(item.ProfissionalId??"")!==professional&&!item.Profissionais?.some(person=>String(person.Id)===professional))continue;
+      const date=new Date(item.DataAgendamento);
+      if(!Number.isFinite(date.getTime())||dataLocal(date)>today)continue;
+      seen.add(item.Id);
+      const visits=grouped.get(item.ClienteId)??[];
+      visits.push(item);grouped.set(item.ClienteId,visits);
+    }
+    return [...grouped.entries()].map(([id,visits])=>{
+      visits.sort((a,b)=>new Date(b.DataAgendamento).getTime()-new Date(a.DataAgendamento).getTime());
+      const last=visits[0];
+      const days=Math.round((Date.parse(today)-Date.parse(dataLocal(new Date(last.DataAgendamento))))/86400000);
+      return {id,visits,last,days,name:formatPersonName(last.ClienteNome)||"#"+id};
+    }).sort((a,b)=>b.days-a.days||a.id-b.id);
+  },[history,professional,today]);
+  const rows=customers.filter(customer=>customer.days>=threshold);
+  const selected=available?rows.find(customer=>customer.id===profile):undefined;
+  const amount=(item:Agendamento)=>Number(item.ValorServico??item.Valor??0)||0;
+  useEffect(()=>{setExpanded(null);setProfile(null);listRef.current?.scrollTo({top:0});},[threshold,professional]);
+  const title=pt?"Oportunidades de retorno":"Return opportunities";
+  return <section className={styles.dashboardPanel}>
+    <h2><FaUserClock aria-hidden="true"/>{title}</h2>
+    <p className={styles.returnLabel}>{pt?"Clientes sem atendimento concluído há:":"Customers without a completed visit for:"}</p>
+    <div className={styles.returnFilters} role="group" aria-label={pt?"Dias sem retorno":"Days without return"}>
+      {[30,45,60,90].map(days=><button key={days} type="button" aria-pressed={threshold===days} onClick={()=>setThreshold(days)}>{days} {pt?"dias":"days"}</button>)}
+    </div>
+    <div className={`${styles.dashboardMetric} ${styles.returnTotal}`}>
+      <span className={styles.dashboardIcon}><FaUsers aria-hidden="true"/></span>
+      <div><span>{pt?"Clientes identificados":"Customers identified"}</span><strong aria-live="polite">{available?rows.length:"—"}</strong></div>
+    </div>
+    {available&&rows.length>0?<div ref={listRef} className={`${styles.latestCards} ${styles.returnList}`} tabIndex={0} role="region" aria-label={title}>
+      {rows.map(customer=>{
+        const open=expanded===customer.id;
+        return <article className={styles.latestCard} key={customer.id}>
+          <button type="button" className={styles.latestCardToggle} aria-expanded={open} onClick={()=>setExpanded(current=>current===customer.id?null:customer.id)}>
+            <span className={styles.returnIdentity}>
+              <span className={styles.returnAvatar}><FaUsers aria-hidden="true"/></span>
+              <span className={styles.latestCardIdentity}><strong>{customer.name}</strong><time className={styles.returnDays}>{pt?`Há ${customer.days} dias sem retornar`:`${customer.days} days without returning`}</time></span>
+            </span>
+            <span className={styles.latestCardState}><FaChevronDown aria-hidden="true" style={{transform:open?"rotate(180deg)":undefined}}/></span>
+          </button>
+          {open&&<div className={styles.latestCardDetails}>
+            <span>{pt?"Último serviço":"Last service"}</span>
+            <strong>{customer.last.ServicoNome||"—"}</strong>
+            <div><span>{pt?"Último atendimento":"Last appointment"}<br/>{formatDate(customer.last.DataAgendamento)}</span><strong>{money(amount(customer.last))}</strong></div>
+            <button className={styles.returnProfileButton} type="button" onClick={()=>setProfile(customer.id)}>{pt?"Consultar perfil":"View profile"}</button>
+          </div>}
+        </article>;
+      })}
+    </div>:<p className={styles.dashboardEmpty}>{available?(pt?"Nenhum cliente identificado para este intervalo.":"No customers identified for this interval."):(pt?"Histórico indisponível.":"History unavailable.")}</p>}
+    <p className={styles.note}>{pt?"Considera o último atendimento concluído até hoje no histórico disponível, conforme o profissional selecionado. Este indicador não é limitado pelo filtro de período.":"Uses the latest completed visit up to today in the available history, for the selected professional. This indicator is not restricted by the period filter."}</p>
+    {selected&&createPortal(<Modal open title={selected.name} onClose={()=>setProfile(null)}>
+      <div style={{display:"grid",gap:12}}>
+        <p>{pt?`Há ${selected.days} dias sem retornar`:`${selected.days} days without returning`}</p>
+        <p>{pt?"Atendimentos concluídos":"Completed appointments"}: <strong>{selected.visits.length}</strong></p>
+        <p>{pt?"Valor total concluído":"Total completed value"}: <strong>{money(selected.visits.reduce((sum,item)=>sum+amount(item),0))}</strong></p>
+        <div className={styles.profileHistory}>
+          {selected.visits.map(item=><article key={item.Id} style={{border:"1px solid var(--theme-bottom)",borderRadius:10,padding:12,display:"grid",gap:5,overflowWrap:"anywhere"}}>
+            <strong>{item.ServicoNome||"—"}</strong>
+            <span>{formatDate(item.DataAgendamento)}</span>
+            <strong>{money(amount(item))}</strong>
+          </article>)}
+        </div>
+      </div>
+    </Modal>,document.body)}
+  </section>;
+}
+
 function FinancialGoal({legacyKey,inicio,fim,professionalId,revenue,monthly,pt,valid,money}:{legacyKey:string;inicio:string;fim:string;professionalId:number;revenue:number;monthly:boolean;pt:boolean;valid:boolean;money:(value:number)=>string}) {
   const {showNotification}=useNotification();
   const [goal,setGoal]=useState(0);
@@ -770,6 +848,7 @@ export default function AnaliseDados() {
       <CustomerEvolutionCard points={customerEvolution} pt={pt} available={periodoValido&&!erro} resetKey={periodFilter+":"+professionalFilter}/>
       </div>
       <div className={styles.dashboardCharts}>{ranking(pt ? "Clientes por atendimentos" : "Customers by appointments", [...customers.values()].sort((a,b) => b.count-a.count))}{ranking(pt ? "Clientes por valor concluído" : "Customers by completed value", [...customers.values()].sort((a,b) => b.value-a.value).map(row => ({name:row.name,count:row.value,display:dashboardMoney(row.value)})))}</div>
+      <ReturnOpportunities history={historico} professional={professionalFilter} pt={pt} available={!erro} money={dashboardMoney} formatDate={formatarHorario}/>
     </>}
     {activeTab === "team" && <>
       <section className={styles.dashboardMetrics}>
