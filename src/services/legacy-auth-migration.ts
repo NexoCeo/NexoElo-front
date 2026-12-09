@@ -49,6 +49,12 @@ export async function migrateLegacyAuthSession() {
     clearAuthSession();
     clearClienteFinalSession();
   } finally {
-    localStorage.clear();
+    // Keep only explicitly allowed, non-authentication preferences. The migration
+    // runs on every startup, including when no legacy token exists.
+    const preferenceKey = /^(?:nexoelo:period-filter:v1:metrics:(?:EMPRESA|AUTONOMO):\d+|nexoelo:metrics:professional:v1:\d+)$/;
+    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index));
+    for (const key of keys) {
+      if (key !== null && !preferenceKey.test(key)) localStorage.removeItem(key);
+    }
   }
 }
