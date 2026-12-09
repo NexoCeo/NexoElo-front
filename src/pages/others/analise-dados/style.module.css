@@ -592,7 +592,7 @@
 
 /* Financeiro: seis indicadores em duas linhas no desktop. */
 @media (min-width: 761px) {
-  .dashboardMetrics.financeMetrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dashboardMetrics.financeMetrics, .dashboardMetrics.customerMetrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* Financial goal: uses the same panel and theme as the finance metrics. */
