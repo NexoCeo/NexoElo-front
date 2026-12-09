@@ -35,27 +35,46 @@ function mesAtual() {
 
 
 export {dataLocal};
-export function usePeriodFilter(historyDays?:string[], historyLoading=false) {
+type StoredPeriodFilter = { periodo:string; modoPeriodo:string; datas:PeriodoRelatorio; semanaSelecionada:string };
+
+function readPeriodSelection(key:string):StoredPeriodFilter|null {
+  try {
+    const value=JSON.parse(window.localStorage.getItem(key)??"null") as StoredPeriodFilter|null;
+    if(!value||typeof value.periodo!=="string"||!/^\d{4}-(0[1-9]|1[0-2])$/.test(value.periodo)||
+      !["month","week","day","calendarWeek","3","6","12","24","annual","custom"].includes(value.modoPeriodo)||
+      typeof value.datas?.inicio!=="string"||typeof value.datas?.fim!=="string"||typeof value.semanaSelecionada!=="string")return null;
+    return value;
+  }catch{return null;}
+}
+
+export function usePeriodFilter(historyDays?:string[], historyLoading=false, persistenceScope?:string) {
   const {t}=useLanguage();
   const {usuario}=useUser();
   const {showNotification}=useNotification();
-  const [periodo, setPeriodo] = useState(mesAtual);
-  const [modoPeriodo,setModoPeriodo]=useState("month");
+  const storageKey=persistenceScope&&usuario?.Id?`nexoelo:period-filter:v1:${persistenceScope}:${usuario.Papel}:${usuario.Id}`:"";
+  const [hydratedKey,setHydratedKey]=useState("");
+  const [editedKey,setEditedKey]=useState("");
+  const [periodo, setPeriodoState] = useState(mesAtual);
+  const [modoPeriodo,setModoPeriodoState]=useState("month");
   const [dias,setDias]=useState<string[]>([]);
   const [consultandoDias,setConsultandoDias]=useState(true);
   const anos = useMemo(()=>[...new Set(dias.map(d=>Number(d.slice(0,4))))], [dias]);
-  const [datas,setDatas]=useState<PeriodoRelatorio>(()=>{const hoje=dataLocal(new Date()).split("-").reverse().join("/");return {inicio:hoje,fim:hoje};});
+  const [datas,setDatasState]=useState<PeriodoRelatorio>(()=>{const hoje=dataLocal(new Date()).split("-").reverse().join("/");return {inicio:hoje,fim:hoje};});
   const [ano, mes] = useMemo(
     () => periodo.split("-").map((value) => Number(value)),
     [periodo],
   );
   const semanas=useMemo(()=>[...new Set(dias.map(d=>{const date=new Date(d+"T12:00:00");date.setDate(date.getDate()-(date.getDay()+6)%7);return dataLocal(date);} ))], [dias]);
-  const [semanaSelecionada,setSemanaSelecionada]=useState("");
+  const [semanaSelecionada,setSemanaSelecionadaState]=useState("");
+  const setPeriodo=(value:string)=>{setPeriodoState(value);setEditedKey(storageKey);};
+  const setModoPeriodo=(value:string)=>{setModoPeriodoState(value);setEditedKey(storageKey);};
+  const setDatas=(value:PeriodoRelatorio)=>{setDatasState(value);setEditedKey(storageKey);};
+  const setSemanaSelecionada=(value:string)=>{setSemanaSelecionadaState(value);setEditedKey(storageKey);};
   const semanaFim=(inicio:string)=>{const date=new Date(inicio+"T12:00:00");date.setDate(date.getDate()+6);return dataLocal(date);};
   const intervalo = modoPeriodo==="month"?undefined:modoPeriodo==="custom"?{inicio:dataDigitadaParaIso(datas.inicio),fim:dataDigitadaParaIso(datas.fim)}:modoPeriodo==="day"?periodoRapido("today",ano):modoPeriodo==="calendarWeek"?{inicio:semanaSelecionada,fim:semanaSelecionada?semanaFim(semanaSelecionada):""}:periodoRapido(modoPeriodo,ano);
   const temMovimento=(range:PeriodoRelatorio)=>dias.some(d=>d>=range.inicio&&d<=range.fim);
   const anoSelecionado=usuario?.Papel;
-  const initializedUser=useRef<number|undefined>(undefined);
+  const initializedUser=useRef<string|undefined>(undefined);
   useEffect(()=>{
     const controller=new AbortController();
     setConsultandoDias(true);setDias([]);
@@ -64,15 +83,45 @@ export function usePeriodFilter(historyDays?:string[], historyLoading=false) {
     (historyDays!==undefined?Promise.resolve(historyDays):obterDiasComMovimento(controller.signal)).then(values=>{
       if(controller.signal.aborted)return;
       setDias(values);
-      if(initializedUser.current===usuario?.Id && initializedUser.current!==undefined)return;
-      initializedUser.current=usuario?.Id;
-      if(values.length){setPeriodo(values[0].slice(0,7));setDatas({inicio:values[0].split("-").reverse().join("/"),fim:values[0].split("-").reverse().join("/")});const date=new Date(values[0]+"T12:00:00");date.setDate(date.getDate()-(date.getDay()+6)%7);setSemanaSelecionada(dataLocal(date));}
-      setModoPeriodo(values.length?"month":"custom");
+      const identity=usuario?.Id?`${usuario.Papel}:${usuario.Id}:${persistenceScope??""}`:undefined;
+      if(!identity||initializedUser.current===identity)return;
+      initializedUser.current=identity;
+      const ordered=[...values].sort().reverse();
+      const latest=ordered[0]??dataLocal(new Date());
+      const defaultMonth=latest.slice(0,7);
+      const formatted=latest.split("-").reverse().join("/");
+      const monday=new Date(latest+"T12:00:00");monday.setDate(monday.getDate()-(monday.getDay()+6)%7);
+      const defaultWeek=dataLocal(monday);
+      const saved=storageKey?readPeriodSelection(storageKey):null;
+      const validMonth=saved&&values.some(day=>day.startsWith(saved.periodo));
+      const validYear=saved&&values.some(day=>day.startsWith(saved.periodo.slice(0,4)+"-"));
+      const validWeek=saved&&values.some(day=>{const date=new Date(day+"T12:00:00");date.setDate(date.getDate()-(date.getDay()+6)%7);return dataLocal(date)===saved.semanaSelecionada;});
+      const customStart=saved?dataDigitadaParaIso(saved.datas.inicio):"";
+      const customEnd=saved?dataDigitadaParaIso(saved.datas.fim):"";
+      const validCustom=Boolean(customStart&&customEnd&&customStart<=customEnd&&(Date.parse(customEnd)-Date.parse(customStart))/86400000<=731);
+      let mode=values.length?"month":"custom";
+      if(saved){
+        if(saved.modoPeriodo==="day"||(saved.modoPeriodo==="custom"&&validCustom)||(saved.modoPeriodo==="month"&&validMonth)||(saved.modoPeriodo==="annual"&&validYear)||(saved.modoPeriodo==="calendarWeek"&&validWeek))mode=saved.modoPeriodo;
+        else if(["week","3","6","12","24"].includes(saved.modoPeriodo)){
+          const candidate=periodoRapido(saved.modoPeriodo,Number(saved.periodo.slice(0,4)));
+          if(values.some(day=>day>=candidate.inicio&&day<=candidate.fim))mode=saved.modoPeriodo;
+        }
+      }
+      setPeriodoState(saved&&(validMonth||(mode==="annual"&&validYear))?saved.periodo:defaultMonth);
+      setDatasState(saved&&validCustom?saved.datas:{inicio:formatted,fim:formatted});
+      setSemanaSelecionadaState(saved&&validWeek?saved.semanaSelecionada:defaultWeek);
+      setModoPeriodoState(mode);
+      setEditedKey("");
+      setHydratedKey(storageKey);
     }).catch(()=>{if(!controller.signal.aborted)showNotification({type:"error",title:t("reports.failed"),message:t("reports.error")});}).finally(()=>{if(!controller.signal.aborted)setConsultandoDias(false);});
     return ()=>controller.abort();
-  },[usuario?.Id,anoSelecionado,historyDays,historyLoading]);
+  },[usuario?.Id,anoSelecionado,historyDays,historyLoading,storageKey,persistenceScope]);
   const periodoValido = !consultandoDias && (intervalo ? (modoPeriodo==="custom" || modoPeriodo==="day" || temMovimento(intervalo)) && Boolean(intervalo.inicio && intervalo.fim && intervalo.inicio<=intervalo.fim && (Date.parse(intervalo.fim)-Date.parse(intervalo.inicio))/86400000<=731) : dias.some(d=>d.startsWith(periodo)));
   const range=intervalo??{inicio:periodo+"-01",fim:dataLocal(new Date(ano,mes,0))};
+  useEffect(()=>{
+    if(!storageKey||hydratedKey!==storageKey||editedKey!==storageKey||!periodoValido)return;
+    try{window.localStorage.setItem(storageKey,JSON.stringify({periodo,modoPeriodo,datas,semanaSelecionada}));}catch{/* Storage is optional. */}
+  },[storageKey,hydratedKey,editedKey,periodoValido,periodo,modoPeriodo,datas,semanaSelecionada]);
   return {periodo,setPeriodo,modoPeriodo,setModoPeriodo,dias,consultandoDias,anos,datas,setDatas,ano,mes,semanas,semanaSelecionada,setSemanaSelecionada,semanaFim,intervalo,temMovimento,periodoValido,range};
 }
 export default function PeriodFilter({filter,disabled=false}:{filter:ReturnType<typeof usePeriodFilter>;disabled?:boolean}) {
