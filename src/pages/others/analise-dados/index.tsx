@@ -216,6 +216,89 @@ function PaymentStatusCard({groups,total,pt,available,money,amount,resetKey}:{gr
   </section>;
 }
 
+type CustomerEvolutionPoint = { key:string; label:string; range:string; fresh:number; recurring:number };
+
+// Classifica cada cliente uma unica vez por intervalo, com a mesma regra da recorrencia.
+function buildCustomerEvolution(history:Agendamento[],inicio:string,fim:string,professional:string,pt:boolean):CustomerEvolutionPoint[] {
+  const start=new Date(inicio+"T12:00:00"),end=new Date(fim+"T12:00:00");
+  const duration=Math.round((Date.parse(fim)-Date.parse(inicio))/86400000)+1;
+  if(!Number.isFinite(duration)||duration<1||duration>732)return [];
+  const locale=pt?"pt-BR":"en-GB";
+  const shortDate=(date:Date)=>new Intl.DateTimeFormat(locale,{day:"2-digit",month:"2-digit"}).format(date);
+  const points:CustomerEvolutionPoint[]=[];
+  const dayToBucket=new Map<string,number>();
+  for(let cursor=new Date(start);cursor<=end;){
+    const last=new Date(cursor);
+    if(duration>31){last.setMonth(last.getMonth()+1,0);}
+    else if(duration>7){last.setDate(last.getDate()+6);}
+    if(last>end)last.setTime(end.getTime());
+    const index=points.length;
+    const label=duration>31?new Intl.DateTimeFormat(locale,{month:"short",year:"2-digit"}).format(cursor):duration>7?(pt?"Sem ":"Wk ")+(index+1):shortDate(cursor);
+    points.push({key:dataLocal(cursor),label,range:shortDate(cursor)+(dataLocal(cursor)===dataLocal(last)?"":" – "+shortDate(last)),fresh:0,recurring:0});
+    for(let day=new Date(cursor);day<=last;day.setDate(day.getDate()+1))dayToBucket.set(dataLocal(day),index);
+    cursor=new Date(last);cursor.setDate(cursor.getDate()+1);
+  }
+  const firstVisit=new Map<number,string>();
+  const byBucket=points.map(()=>new Map<number,number>());
+  const seen=new Set<number>();
+  for(const item of history){
+    if(item.Status?.toUpperCase()!=="CONCLUIDO"||!(item.ClienteId>0))continue;
+    if(professional!=="TODOS"&&String(item.ProfissionalId??"")!==professional&&!item.Profissionais?.some(person=>String(person.Id)===professional))continue;
+    const date=new Date(item.DataAgendamento);
+    if(!Number.isFinite(date.getTime()))continue;
+    const day=dataLocal(date);
+    if(day>fim||seen.has(item.Id))continue;
+    seen.add(item.Id);
+    const first=firstVisit.get(item.ClienteId);
+    if(!first||day<first)firstVisit.set(item.ClienteId,day);
+    const index=dayToBucket.get(day);
+    if(index!==undefined){const group=byBucket[index];group.set(item.ClienteId,(group.get(item.ClienteId)??0)+1);}
+  }
+  points.forEach((point,index)=>{
+    for(const [client,count] of byBucket[index]){
+      if(count>=2||(firstVisit.get(client)??point.key)<point.key)point.recurring++;
+      else point.fresh++;
+    }
+  });
+  return points;
+}
+
+function CustomerEvolutionCard({points,pt,available,resetKey}:{points:CustomerEvolutionPoint[];pt:boolean;available:boolean;resetKey:string}) {
+  const [selected,setSelected]=useState<string|null>(null);
+  useEffect(()=>setSelected(null),[resetKey]);
+  const maximum=Math.max(1,...points.map(point=>Math.max(point.fresh,point.recurring)));
+  const rawStep=maximum/4;
+  const magnitude=Math.pow(10,Math.floor(Math.log10(rawStep)));
+  const step=Math.max(1,([1,2,5,10].find(value=>value*magnitude>=rawStep)??10)*magnitude);
+  const axisMax=step*4;
+  const active=points.find(point=>point.key===selected);
+  const title=pt?"Evolução de clientes":"Customer evolution";
+  const freshLabel=pt?"Novos":"New";
+  const recurringLabel=pt?"Recorrentes":"Returning";
+  return <section className={`${styles.dashboardPanel} ${styles.customerEvolution}`}>
+    <h2><FaChartLine aria-hidden="true"/>{title}</h2>
+    <div className={styles.evolutionLegend}>
+      <span><i aria-hidden="true" style={{background:"#3b82f6"}}/>{freshLabel}</span>
+      <span><i aria-hidden="true" style={{background:"#22c55e"}}/>{recurringLabel}</span>
+    </div>
+    {available&&points.length>0?<div className={styles.evolutionChart}>
+      <div className={styles.evolutionAxis} aria-hidden="true">{[4,3,2,1,0].map(tick=><span key={tick}>{tick*step}</span>)}</div>
+      <div className={styles.evolutionScroll}>
+        <div className={styles.evolutionPlot} style={{gridTemplateColumns:`repeat(${points.length}, minmax(48px, 1fr))`}} role="group" aria-label={title}>
+          {points.map(point=><div key={point.key} className={styles.weekBarColumn}>
+            <button type="button" className={`${styles.weekBarTrack} ${styles.evolutionTrack}`} aria-pressed={selected===point.key} aria-label={point.range+": "+freshLabel+" "+point.fresh+", "+recurringLabel+" "+point.recurring} onPointerEnter={event=>{if(event.pointerType==="mouse")setSelected(point.key);}} onPointerLeave={event=>{if(event.pointerType==="mouse")setSelected(current=>current===point.key?null:current);}} onFocus={()=>setSelected(point.key)} onBlur={()=>setSelected(current=>current===point.key?null:current)} onClick={()=>setSelected(point.key)}>
+              <span className={`${styles.weekBar} ${styles.evolutionFresh}`} style={{height:(point.fresh/axisMax*100)+"%"}}/>
+              <span className={styles.weekBar} style={{height:(point.recurring/axisMax*100)+"%"}}/>
+            </button>
+            <span>{point.label}</span>
+          </div>)}
+        </div>
+      </div>
+    </div>:<p className={styles.dashboardEmpty}>{pt?"Dados indisponíveis para o período.":"Data unavailable for the period."}</p>}
+    {available&&points.length>0&&<div className={styles.evolutionDetail} aria-live="polite">{active?<>{active.range} · {freshLabel}: <strong>{active.fresh}</strong> · {recurringLabel}: <strong>{active.recurring}</strong></>:<>{pt?"Clientes únicos por intervalo, conforme os filtros.":"Unique customers per interval, according to the filters."}</>}</div>}
+  </section>;
+}
+
 function FinancialGoal({legacyKey,inicio,fim,professionalId,revenue,monthly,pt,valid,money}:{legacyKey:string;inicio:string;fim:string;professionalId:number;revenue:number;monthly:boolean;pt:boolean;valid:boolean;money:(value:number)=>string}) {
   const {showNotification}=useNotification();
   const [goal,setGoal]=useState(0);
@@ -553,6 +636,7 @@ export default function AnaliseDados() {
       }).catch(() => { if (active) setRecurrenceError(true); });
     return () => { active = false; };
   }, [activeTab, permitido, usuario?.Id, range.inicio, range.fim, periodoValido, professionalFilter]);
+  const customerEvolution=useMemo(()=>activeTab==="customers"&&periodoValido&&!erro?buildCustomerEvolution(historico,range.inicio,range.fim,professionalFilter,pt):[],[activeTab,periodoValido,erro,historico,range.inicio,range.fim,professionalFilter,pt]);
   const customerSegments = recurrence ?? { recurring:0, fresh:0, inactive:0, total:0, recurringPercent:0, freshPercent:0, inactivePercent:0 };
   useEffect(() => { setSegmentDetail(null); }, [activeTab, periodFilter, professionalFilter, usuario?.Id]);
   const segmentRows = [
@@ -683,8 +767,9 @@ export default function AnaliseDados() {
           {!recurrence.clients[selectedSegment.key].length && <p>{pt?"Nenhum cliente nesta categoria.":"No customers in this category."}</p>}
         </div>
       </Modal>,document.body)}
-      <div className={`${styles.dashboardCharts} ${styles.customerRankings}`}>{ranking(pt ? "Clientes por atendimentos" : "Customers by appointments", [...customers.values()].sort((a,b) => b.count-a.count))}{ranking(pt ? "Clientes por valor concluído" : "Customers by completed value", [...customers.values()].sort((a,b) => b.value-a.value).map(row => ({name:row.name,count:row.value,display:dashboardMoney(row.value)})))}</div>
+      <CustomerEvolutionCard points={customerEvolution} pt={pt} available={periodoValido&&!erro} resetKey={periodFilter+":"+professionalFilter}/>
       </div>
+      <div className={styles.dashboardCharts}>{ranking(pt ? "Clientes por atendimentos" : "Customers by appointments", [...customers.values()].sort((a,b) => b.count-a.count))}{ranking(pt ? "Clientes por valor concluído" : "Customers by completed value", [...customers.values()].sort((a,b) => b.value-a.value).map(row => ({name:row.name,count:row.value,display:dashboardMoney(row.value)})))}</div>
     </>}
     {activeTab === "team" && <>
       <section className={styles.dashboardMetrics}>
