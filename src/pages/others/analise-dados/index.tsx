@@ -379,7 +379,7 @@ function ReturnOpportunities({customers,professional,pt,available,money,formatDa
   const amount=(item:Agendamento)=>Number(item.ValorServico??item.Valor??0)||0;
   useEffect(()=>{setExpanded(null);setProfile(null);listRef.current?.scrollTo({top:0});},[threshold,professional]);
   const title=pt?"Oportunidades de retorno":"Return opportunities";
-  return <section className={styles.dashboardPanel}>
+  return <section className={`${styles.dashboardPanel} ${styles.returnOpportunitiesPanel}`} aria-label={title}>
     <h2><FaUserClock aria-hidden="true"/>{title}</h2>
     <p className={styles.returnLabel}>{pt?"Clientes sem atendimento concluído há:":"Customers without a completed visit for:"}</p>
     <div className={styles.returnFilters} role="group" aria-label={pt?"Dias sem retorno":"Days without return"}>
@@ -396,7 +396,7 @@ function ReturnOpportunities({customers,professional,pt,available,money,formatDa
           <button type="button" className={styles.latestCardToggle} aria-expanded={open} onClick={()=>setExpanded(current=>current===customer.id?null:customer.id)}>
             <span className={styles.returnIdentity}>
               <span className={styles.returnAvatar}><FaUsers aria-hidden="true"/></span>
-              <span className={styles.latestCardIdentity}><strong>{customer.name}</strong><time className={styles.returnDays}>{pt?`Há ${customer.days} dias sem retornar`:`${customer.days} days without returning`}</time></span>
+              <span className={styles.latestCardIdentity}><strong title={customer.name}>{customer.name}</strong><time className={styles.returnDays}>{pt?`Há ${customer.days} dias sem retornar`:`${customer.days} days without returning`}</time></span>
             </span>
             <span className={styles.latestCardState}><FaChevronDown aria-hidden="true" style={{transform:open?"rotate(180deg)":undefined}}/></span>
           </button>
