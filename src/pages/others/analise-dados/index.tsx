@@ -937,12 +937,16 @@ export default function AnaliseDados() {
     {activeTab === "customers" && <>
       <section className={`${styles.dashboardMetrics} ${styles.customerMetrics}`}>
         {metric(pt ? "Clientes atendidos" : "Customers served", periodoValido&&!erro?distinctCustomers:"—", <FaUsers />, <span>{periodoValido&&!erro?concludedHistory.length:"—"} {pt?"atendimentos concluídos":"completed appointments"}</span>)}
-        {metric(pt ? "Novos clientes" : "New customers", recurrence?.fresh ?? "—", <FaUserPlus />)}
+        {metric(pt?"Novos clientes":"New customers",recurrence?.fresh??"—",<FaUserPlus/>,<span>{pt?"Primeiro atendimento":"First appointment"}</span>)}
         {metric(pt ? "Clientes recorrentes" : "Returning customers", recurrence?.recurring ?? "—", <FaSyncAlt />)}
         {metric(pt ? "Clientes inativos" : "Inactive customers", recurrence?.inactive ?? "—", <FaUserClock />)}
         {metric(pt ? "Valor médio por cliente" : "Average value per customer", periodoValido&&!erro?dashboardMoney(distinctCustomers ? recordedRevenue / distinctCustomers : 0):"—", <FaWallet />)}
         {metric(pt ? "Retorno médio" : "Average return interval", recurrence?.averageReturnDays!=null ? new Intl.NumberFormat(pt?"pt-BR":"en-US",{maximumFractionDigits:1,style:"unit",unit:"day",unitDisplay:"long"}).format(recurrence.averageReturnDays) : "—", <FaCalendarAlt />)}
+        {metric(pt?"Clientes VIP":"VIP customers",periodoValido&&!erro?customerHighlights.vip:"—",<FaCrown/>,<span>{pt?"Maior valor acumulado":"Highest accumulated value"}</span>)}
+        {metric(pt?"Clientes fiéis":"Loyal customers",periodoValido&&!erro?customerHighlights.loyal:"—",<FaHeart/>,<span>{pt?"Alta frequência de retorno":"High return frequency"}</span>)}
+        {metric(pt?"Em risco de inatividade":"At risk of inactivity",!erro&&customerHighlights.eligible>0?customerHighlights.risk:"—",<FaUserClock/>,<span>{pt?"Retorno habitual atrasado":"Overdue habitual return"}</span>)}
       </section>
+      <p className={`${styles.note} ${styles.customerMetricsNote}`}>{pt?"VIP: 20% dos clientes com maior valor concluído positivo (inclui empates). Fiéis: 3 ou mais datas de atendimento concluído no período. Risco: retorno acima do intervalo habitual, com histórico suficiente até hoje. Os grupos podem se sobrepor.":"VIP: top 20% by positive completed value (including ties). Loyal: at least 3 distinct completed visit dates in the period. Risk: beyond usual return interval, with sufficient history up to today. Groups may overlap."}</p>
       <div className={styles.customerLayout}>
       <StatusDonut title={pt?"Perfil dos clientes":"Customer profile"} icon={<FaUsers aria-hidden="true"/>} rows={segmentRows.map((row,index)=>({...row,percent:[customerSegments.recurringPercent,customerSegments.freshPercent,customerSegments.inactivePercent][index]}))} total={customerSegments.total} centerLabel={pt?"Clientes":"Customers"} pt={pt} available={Boolean(recurrence)} busy={periodoValido&&!recurrence&&!recurrenceError} onSelect={recurrence?.clients?setSegmentDetail:undefined}/>
       {selectedSegment && recurrence?.clients && createPortal(<Modal open={true} title={selectedSegment.label} onClose={()=>setSegmentDetail(null)}>
@@ -961,18 +965,7 @@ export default function AnaliseDados() {
       </div>
       <div className={styles.dashboardCharts}>{ranking(pt ? "Clientes por atendimentos" : "Customers by appointments", [...customers.values()].sort((a,b) => b.count-a.count))}{ranking(pt ? "Clientes por valor concluído" : "Customers by completed value", [...customers.values()].sort((a,b) => b.value-a.value).map(row => ({name:row.name,count:row.value,display:dashboardMoney(row.value)})))}</div>
       <CustomerReturnPanels customers={returnCustomers} professional={professionalFilter} pt={pt} available={!erro} money={dashboardMoney} formatDate={formatarHorario}/>
-      <div className={styles.dashboardCharts}>
-        <CustomerRankingCard customers={rankingCustomers} pt={pt} available={periodoValido&&!erro} money={dashboardMoney} formatDate={formatarHorario} resetKey={periodFilter+":"+professionalFilter}/>
-        <section className={styles.customerHighlightPanel} aria-label={pt?"Segmentação de clientes":"Customer segmentation"}>
-          <div className={`${styles.dashboardMetrics} ${styles.customerHighlights}`}>
-            {metric(pt?"Clientes VIP":"VIP customers",periodoValido&&!erro?customerHighlights.vip:"—",<FaCrown/>,<span>{pt?"Maior valor acumulado":"Highest accumulated value"}</span>)}
-            {metric(pt?"Clientes fiéis":"Loyal customers",periodoValido&&!erro?customerHighlights.loyal:"—",<FaHeart/>,<span>{pt?"Alta frequência de retorno":"High return frequency"}</span>)}
-            {metric(pt?"Novos clientes":"New customers",recurrence?.fresh??"—",<FaUserPlus/>,<span>{pt?"Primeiro atendimento":"First appointment"}</span>)}
-            {metric(pt?"Em risco de inatividade":"At risk of inactivity",!erro&&customerHighlights.eligible>0?customerHighlights.risk:"—",<FaUserClock/>,<span>{pt?"Retorno habitual atrasado":"Overdue habitual return"}</span>)}
-          </div>
-          <p className={styles.note}>{pt?"VIP: 20% dos clientes com maior valor concluído positivo (inclui empates). Fiéis: 3 ou mais datas de atendimento concluído no período. Risco: retorno acima do intervalo habitual, com histórico suficiente até hoje. Os grupos podem se sobrepor.":"VIP: top 20% by positive completed value (including ties). Loyal: at least 3 distinct completed visit dates in the period. Risk: beyond usual return interval, with sufficient history up to today. Groups may overlap."}</p>
-        </section>
-      </div>
+      <CustomerRankingCard customers={rankingCustomers} pt={pt} available={periodoValido&&!erro} money={dashboardMoney} formatDate={formatarHorario} resetKey={periodFilter+":"+professionalFilter}/>
     </>}
     {activeTab === "team" && <>
       <section className={styles.dashboardMetrics}>
