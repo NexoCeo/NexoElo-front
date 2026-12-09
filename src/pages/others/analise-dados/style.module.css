@@ -501,15 +501,14 @@
  .popularRow{gap:5px}
 }
 
-/* Clientes: painel de perfil e rankings lado a lado apenas no desktop. */
+/* Clientes: perfil e evolução lado a lado no desktop. */
 .customerLayout{min-width:0}
 @media(min-width:1100px){
- .customerLayout{display:grid;grid-template-columns:minmax(0, .9fr) minmax(0,1.1fr);gap:16px;align-items:start;margin-bottom:18px}
+ .customerLayout{display:grid;grid-template-columns:minmax(0, .9fr) minmax(0,1.1fr);gap:16px;align-items:stretch;margin-bottom:18px}
  .customerLayout>.customerProfile{margin-bottom:0!important;display:flex;flex-direction:column;min-width:0}
  .customerProfile>div[aria-live]{flex:1;display:flex;align-items:center;justify-content:center;min-width:0;width:100%;padding:16px 0 12px}
  .customerProfile .customerProfileChart{width:100%;max-width:520px!important;gap:clamp(12px,1.5vw,24px)!important;margin:0 auto!important}
  .customerProfileChart .customerDonut{max-width:210px!important}
- .customerLayout>.customerRankings{grid-template-columns:minmax(0,1fr);margin-bottom:0;gap:16px;min-width:0}
 }
 @media(min-width:1100px) and (max-width:1350px){
  .customerProfile .customerProfileChart{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)!important;gap:10px!important}
@@ -634,3 +633,23 @@
 .paymentStatusPanel::-webkit-scrollbar-track{background:transparent}
 .paymentStatusContent{display:flow-root;min-width:0}
 .paymentStatusPanel:focus-visible{outline:2px solid var(--analysis-primary);outline-offset:2px}
+
+/* Evolução de clientes: reaproveita as barras e o painel das métricas. */
+.customerEvolution{display:flex;flex-direction:column;min-width:0}
+.evolutionLegend{display:flex;flex-wrap:wrap;align-items:center;gap:14px;font-size:12px;color:var(--analysis-muted);margin-bottom:12px}
+.evolutionLegend>span{display:flex;align-items:center;gap:6px}
+.evolutionLegend i{display:block;width:9px;height:9px;border-radius:50%;flex:none}
+.evolutionChart{--evolution-height:190px;display:grid;grid-template-columns:32px minmax(0,1fr);gap:8px;align-items:start;margin-top:auto}
+.evolutionAxis{height:var(--evolution-height);display:flex;flex-direction:column;justify-content:space-between;color:var(--analysis-muted);font-size:10px;text-align:right;line-height:1;box-sizing:border-box;padding:0 0 1px}
+.evolutionScroll{overflow-x:auto;min-width:0;scrollbar-width:thin;scrollbar-color:var(--theme-border-strong) transparent;padding-bottom:5px}
+.evolutionScroll::-webkit-scrollbar{height:5px}
+.evolutionScroll::-webkit-scrollbar-thumb{background:var(--theme-border-strong);border-radius:99px}
+.evolutionPlot{display:grid;align-items:end;min-width:100%;width:max-content;gap:6px;background:repeating-linear-gradient(to bottom,var(--analysis-border) 0,var(--analysis-border) 1px,transparent 1px,transparent 25%) no-repeat;background-size:100% var(--evolution-height)}
+.evolutionPlot .weekBarColumn{min-width:0}
+.evolutionPlot .evolutionTrack{height:var(--evolution-height);width:100%;display:flex;gap:4px;align-items:flex-end;justify-content:center;padding:0 2px;border:0;border-bottom:1px solid var(--analysis-border);background:transparent;box-sizing:border-box;cursor:pointer}
+.evolutionTrack .weekBar{display:block;width:min(37%,27px)}
+.evolutionTrack .evolutionFresh{background:linear-gradient(180deg,#60a5fa,#2563eb)}
+.evolutionTrack:focus-visible{outline:2px solid var(--analysis-primary);outline-offset:-2px;border-radius:4px}
+.evolutionDetail{min-height:18px;margin-top:8px;font-size:11px;color:var(--analysis-muted);overflow-wrap:anywhere}
+@media(max-width:1099px){.customerLayout{margin-bottom:12px}}
+@media(max-width:760px){.evolutionChart{--evolution-height:165px;grid-template-columns:25px minmax(0,1fr);gap:5px}.evolutionLegend{font-size:11px;gap:10px}}
