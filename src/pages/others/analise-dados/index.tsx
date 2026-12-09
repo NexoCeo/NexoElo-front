@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import api from "@/services/api";
 import { formatPersonName } from "@/context/UserContext";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { FaChartLine, FaUsers, FaCalendarAlt, FaDollarSign, FaLayerGroup, FaChevronDown, FaChevronRight, FaRegCalendarTimes, FaWallet, FaStar, FaCheckCircle, FaBullseye, FaCog } from "react-icons/fa";
+import { FaChartLine, FaUsers, FaCalendarAlt, FaDollarSign, FaLayerGroup, FaChevronDown, FaChevronRight, FaRegCalendarTimes, FaWallet, FaStar, FaCheckCircle, FaBullseye, FaCog, FaUserPlus, FaSyncAlt, FaUserClock } from "react-icons/fa";
 import { useTheme } from "@/context/ThemeContext";
 import { useUser } from "@/context/UserContext";
 import { listarHistoricoAgendamentos } from "@/services/agendamento-service";
@@ -330,7 +330,7 @@ export default function AnaliseDados() {
   const [teamDetail, setTeamDetail] = useState<{ id:number; completedOnly:boolean } | null>(null);
   const [appointmentStatusDetail,setAppointmentStatusDetail]=useState<"scheduled"|"completed"|"cancelled"|null>(null);
   const [segmentDetail, setSegmentDetail] = useState<SegmentKey | null>(null);
-  const [recurrence, setRecurrence] = useState<{ recurring:number; fresh:number; inactive:number; total:number; recurringPercent:number; freshPercent:number; inactivePercent:number; clients?: Record<SegmentKey,SegmentClient[]> } | null>(null);
+  const [recurrence, setRecurrence] = useState<{ recurring:number; fresh:number; inactive:number; total:number; recurringPercent:number; freshPercent:number; inactivePercent:number; averageReturnDays?:number|null; clients?: Record<SegmentKey,SegmentClient[]> } | null>(null);
   const [recurrenceError, setRecurrenceError] = useState(false);
   useEffect(() => { if (recurrenceError) showNotification({type:"error",title:lang === "pt" ? "Recorrência indisponível" : "Recurrence unavailable",message:lang === "pt" ? "Não foi possível consultar a recorrência." : "Could not load recurrence."}); }, [recurrenceError, showNotification, lang]);
   const [historico, setHistorico] = useState<Agendamento[]>([]);
@@ -545,6 +545,8 @@ export default function AnaliseDados() {
         const keys = ["recurring","fresh","inactive","total","recurringPercent","freshPercent","inactivePercent"] as const;
         const result = Object.fromEntries(keys.map(key => [key, data[key] ?? data[key[0].toUpperCase()+key.slice(1)]])) as NonNullable<typeof recurrence>;
         if (!keys.every(key => typeof result[key] === "number" && Number.isFinite(result[key]))) { setRecurrenceError(true); return; }
+        const returnDays = data.averageReturnDays ?? data.AverageReturnDays;
+        result.averageReturnDays = typeof returnDays === "number" && Number.isFinite(returnDays) && returnDays >= 0 ? returnDays : null;
         const groups = data.clients ?? data.Clients;
         if (groups && ["recurring","fresh","inactive"].every(key => Array.isArray(groups[key]) && groups[key].length === result[key as SegmentKey])) result.clients = groups;
         setRecurrence(result);
@@ -659,7 +661,14 @@ export default function AnaliseDados() {
       </section>
     </>}
     {activeTab === "customers" && <>
-      <section className={styles.dashboardMetrics}>{metric(pt ? "Clientes atendidos" : "Customers served", distinctCustomers, <FaUsers />)}{metric(pt ? "Clientes recorrentes" : "Returning customers", recurrence ? recurrence.recurring : "—")}{metric(pt ? "Atendimentos concluídos" : "Completed appointments", concludedHistory.length)}{metric(pt ? "Valor por cliente" : "Value per customer", dashboardMoney(distinctCustomers ? recordedRevenue / distinctCustomers : 0))}</section>
+      <section className={`${styles.dashboardMetrics} ${styles.customerMetrics}`}>
+        {metric(pt ? "Clientes atendidos" : "Customers served", periodoValido&&!erro?distinctCustomers:"—", <FaUsers />, <span>{periodoValido&&!erro?concludedHistory.length:"—"} {pt?"atendimentos concluídos":"completed appointments"}</span>)}
+        {metric(pt ? "Novos clientes" : "New customers", recurrence?.fresh ?? "—", <FaUserPlus />)}
+        {metric(pt ? "Clientes recorrentes" : "Returning customers", recurrence?.recurring ?? "—", <FaSyncAlt />)}
+        {metric(pt ? "Clientes inativos" : "Inactive customers", recurrence?.inactive ?? "—", <FaUserClock />)}
+        {metric(pt ? "Valor médio por cliente" : "Average value per customer", periodoValido&&!erro?dashboardMoney(distinctCustomers ? recordedRevenue / distinctCustomers : 0):"—", <FaWallet />)}
+        {metric(pt ? "Retorno médio" : "Average return interval", recurrence?.averageReturnDays!=null ? new Intl.NumberFormat(pt?"pt-BR":"en-US",{maximumFractionDigits:1,style:"unit",unit:"day",unitDisplay:"long"}).format(recurrence.averageReturnDays) : "—", <FaCalendarAlt />)}
+      </section>
       <div className={styles.customerLayout}>
       <StatusDonut title={pt?"Perfil dos clientes":"Customer profile"} icon={<FaUsers aria-hidden="true"/>} rows={segmentRows.map((row,index)=>({...row,percent:[customerSegments.recurringPercent,customerSegments.freshPercent,customerSegments.inactivePercent][index]}))} total={customerSegments.total} centerLabel={pt?"Clientes":"Customers"} pt={pt} available={Boolean(recurrence)} busy={periodoValido&&!recurrence&&!recurrenceError} onSelect={recurrence?.clients?setSegmentDetail:undefined}/>
       {selectedSegment && recurrence?.clients && createPortal(<Modal open={true} title={selectedSegment.label} onClose={()=>setSegmentDetail(null)}>
