@@ -633,7 +633,7 @@
 .goalActions .goalCancel{border:1px solid var(--analysis-border);background:transparent;color:var(--analysis-text)}
 
 /* The payment panel owns the scroll, not the expanded subcards. */
-.dashboardPanel.paymentStatusPanel,.dashboardPanel.returnOpportunitiesPanel{box-sizing:border-box;height:var(--fixed-panel-height,620px);min-height:var(--fixed-panel-height,620px);max-height:var(--fixed-panel-height,620px);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--theme-border-strong) transparent}
+.dashboardPanel.paymentStatusPanel,.dashboardPanel.returnOpportunitiesPanel{box-sizing:border-box;height:var(--fixed-panel-height,620px);min-height:var(--fixed-panel-height,620px);max-height:var(--fixed-panel-height,620px);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:auto;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--theme-border-strong) transparent}
 .paymentStatusPanel::-webkit-scrollbar-track,.returnOpportunitiesPanel::-webkit-scrollbar-track{background:transparent}
 .paymentStatusContent{display:flow-root;min-width:0}
 .paymentStatusPanel:focus-visible{outline:2px solid var(--analysis-primary);outline-offset:2px}
@@ -663,8 +663,8 @@
 .returnFilters button{padding:7px 13px;border:1px solid var(--analysis-border);border-radius:8px;background:transparent;color:var(--analysis-muted);font:inherit;font-size:12px;cursor:pointer}
 .returnFilters button[aria-pressed="true"]{background:var(--theme-primary-soft);color:var(--theme-primary-text);border-color:var(--analysis-primary);font-weight:650}
 .returnTotal{margin-bottom:12px}
-.returnList,.profileHistory{max-height:420px;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--theme-border-strong) transparent;align-content:start}
-.profileHistory{display:grid;gap:8px;max-height:45vh}
+.returnList,.profileHistory{max-height:420px;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:auto;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--theme-border-strong) transparent;align-content:start}
+.profileHistory{display:grid;gap:8px;max-height:45vh;overscroll-behavior-y:contain}
 .returnIdentity{display:flex;gap:10px;align-items:center;min-width:0}
 .returnAvatar{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:50%;color:#34d399;background:rgba(16,185,129,.14)}
 .returnList .returnDays{color:#f59e0b}
