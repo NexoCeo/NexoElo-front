@@ -916,7 +916,7 @@ export default function AnaliseDados() {
         {metric(pt ? "Clientes recorrentes" : "Returning customers", recurrence?.recurring ?? "—", <FaSyncAlt />)}
         {metric(pt ? "Clientes inativos" : "Inactive customers", recurrence?.inactive ?? "—", <FaUserClock />)}
         {metric(pt ? "Valor médio por cliente" : "Average value per customer", periodoValido&&!erro?dashboardMoney(distinctCustomers ? recordedRevenue / distinctCustomers : 0):"—", <FaWallet />)}
-        {metric(pt ? "Retorno médio" : "Average return interval", recurrence?.averageReturnDays!=null ? recurrence.averageReturnDays<1 ? (pt?"Menos de 1 dia":"Less than 1 day") : new Intl.NumberFormat(pt?"pt-BR":"en-US",{maximumFractionDigits:0,style:"unit",unit:"day",unitDisplay:"long"}).format(recurrence.averageReturnDays) : "—", <FaCalendarAlt />)}
+        {metric(pt ? "Retorno médio" : "Average return interval", recurrence?.averageReturnDays!=null ? new Intl.NumberFormat(pt?"pt-BR":"en-US",{maximumFractionDigits:0,style:"unit",unit:"day",unitDisplay:"long"}).format(Math.round(recurrence.averageReturnDays)) : "—", <FaCalendarAlt />)}
         {metric(pt?"Clientes VIP":"VIP customers",periodoValido&&!erro?customerHighlights.vip:"—",<FaCrown/>,<span>{pt?"Maior valor acumulado":"Highest accumulated value"}</span>)}
         {metric(pt?"Clientes fiéis":"Loyal customers",periodoValido&&!erro?customerHighlights.loyal:"—",<FaHeart/>,<span>{pt?"Alta frequência de retorno":"High return frequency"}</span>)}
         {metric(pt?"Em risco de inatividade":"At risk of inactivity",!erro&&customerHighlights.eligible>0?customerHighlights.risk:"—",<FaUserClock/>,<span>{pt?"Retorno habitual atrasado":"Overdue habitual return"}</span>)}
