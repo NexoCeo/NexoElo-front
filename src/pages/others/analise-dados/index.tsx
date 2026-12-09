@@ -863,9 +863,10 @@ export default function AnaliseDados() {
     0,
     dashboardMoney(0),
     "0 h",
+    new Intl.NumberFormat(pt?"pt-BR":"en-US",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(0),
     new Intl.NumberFormat(pt?"pt-BR":"en-US",{maximumFractionDigits:0,style:"unit",unit:"day",unitDisplay:"long"}).format(0),
   ]);
-  const zeroAsDash = activeTab === "finance" || activeTab === "customers" || activeTab === "occupancy";
+  const zeroAsDash = activeTab === "finance" || activeTab === "customers" || activeTab === "occupancy" || activeTab === "overview";
   const metric = (label: string, value: string | number, icon = <FaChartLine />, detail?: ReactNode) => <div className={styles.dashboardMetric} key={label}><span className={styles.dashboardIcon}>{icon}</span><div><span>{label}</span><strong>{zeroAsDash && zeroMetricValues.has(value) ? "—" : value}</strong>{detail}</div></div>;
   const ranking = (title: string, rows: { name: string; count: number; display?: string; onSelect?: () => void }[]) => <section className={styles.dashboardPanel}><h2><FaChartLine aria-hidden="true" />{title}</h2><div className={styles.popularList}>{rows.map((row, index) => {
     const content = <><span title={row.name}>{row.name}</span><div className={styles.popularTrack}><span style={{ width: (100 * row.count / Math.max(1, ...rows.map(r => r.count))) + "%" }} /></div><strong>{row.display ?? row.count}</strong></>;
@@ -1001,10 +1002,10 @@ export default function AnaliseDados() {
     </>}
     {activeTab === "overview" && <>
     <section className={`${styles.dashboardMetrics} ${styles.overviewMetrics}`} aria-label="Indicadores do período">
-      <div className={styles.dashboardMetric}><span className={styles.dashboardIcon}><FaCalendarAlt /></span><div><span>Agendamentos</span><strong>{metricsHistory.length}</strong></div></div>
-      <div className={styles.dashboardMetric}><span className={styles.dashboardIcon}><FaDollarSign /></span><div><span>Valor concluído</span><strong>{dashboardMoney(recordedRevenue)}</strong></div></div>
-      <div className={styles.dashboardMetric}><span className={styles.dashboardIcon}><FaUsers /></span><div><span>Clientes atendidos</span><strong>{distinctCustomers}</strong></div></div>
-      <div className={styles.dashboardMetric}><span className={styles.dashboardIcon}><FaLayerGroup /></span><div><span>Ticket médio</span><strong>{dashboardMoney(averageTicket)}</strong></div></div>
+      {metric("Agendamentos", metricsHistory.length, <FaCalendarAlt />)}
+      {metric("Valor concluído", dashboardMoney(recordedRevenue), <FaDollarSign />)}
+      {metric("Clientes atendidos", distinctCustomers, <FaUsers />)}
+      {metric("Ticket médio", dashboardMoney(averageTicket), <FaLayerGroup />)}
        {metric(pt ? "Taxa de conclusão" : "Completion rate", new Intl.NumberFormat(pt ? "pt-BR" : "en-US",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(metricsHistory.length ? concludedHistory.length / metricsHistory.length : 0), <FaCheckCircle />)}
        {metric(pt ? "Taxa de cancelamento" : "Cancellation rate", new Intl.NumberFormat(pt ? "pt-BR" : "en-US",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(metricsHistory.length ? cancelled.length / metricsHistory.length : 0), <FaRegCalendarTimes />)}
     </section>
