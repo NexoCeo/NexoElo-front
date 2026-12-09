@@ -631,7 +631,7 @@
 .goalActions .goalCancel{border:1px solid var(--analysis-border);background:transparent;color:var(--analysis-text)}
 
 /* The payment panel owns the scroll, not the expanded subcards. */
-.dashboardPanel.paymentStatusPanel{box-sizing:border-box;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--theme-border-strong) transparent}
+.dashboardPanel.paymentStatusPanel{--payment-panel-height:620px;box-sizing:border-box;height:var(--payment-panel-height);min-height:var(--payment-panel-height);max-height:var(--payment-panel-height);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--theme-border-strong) transparent}
 .paymentStatusPanel::-webkit-scrollbar-track{background:transparent}
 .paymentStatusContent{display:flow-root;min-width:0}
 .paymentStatusPanel:focus-visible{outline:2px solid var(--analysis-primary);outline-offset:2px}
