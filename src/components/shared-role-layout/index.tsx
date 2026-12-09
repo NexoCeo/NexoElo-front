@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { FaHome, FaCalendarAlt, FaTools, FaUsers, FaThLarge, FaChartBar, FaClock, FaChartLine, FaWhatsapp, FaCreditCard, FaTimes, FaCog, FaChevronDown, FaChevronUp, FaBullhorn } from "react-icons/fa";
+import { FaHome, FaCalendarAlt, FaTools, FaUsers, FaThLarge, FaChartPie, FaFileAlt, FaClock, FaChartLine, FaWhatsapp, FaCreditCard, FaTimes, FaCog, FaChevronDown, FaChevronUp, FaBullhorn } from "react-icons/fa";
 import { useUser } from "@/context/UserContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { getRoleBasePath } from "@/routes/role-paths";
@@ -66,8 +66,8 @@ function MobileNavigation() {
   ];
   const groups = [
     { id: "analytics", label: t("nav.analytics"), icon: <FaChartLine aria-hidden="true" />, children: [
-      ...(manager && access.analytics ? [{ to: `${base}/analise-dados/metricas`, label: t("nav.metrics"), icon: <FaChartBar aria-hidden="true" /> }] : []),
-      ...(manager && access.reports ? [{ to: `${base}/relatorios`, label: t("nav.reports"), icon: <FaChartBar aria-hidden="true" /> }] : []),
+      ...(manager && access.analytics ? [{ to: `${base}/analise-dados/metricas`, label: t("nav.metrics"), icon: <FaChartPie aria-hidden="true" /> }] : []),
+      ...(manager && access.reports ? [{ to: `${base}/relatorios`, label: t("nav.reports"), icon: <FaFileAlt aria-hidden="true" /> }] : []),
       ...(manager && access.whatsapp ? [{ to: `${base}/analise-dados/whatsapp-business`, label: "WhatsApp Business", icon: <FaWhatsapp aria-hidden="true" /> }] : []),
     ] },
     { id: "settings", label: t("nav.settings"), icon: <FaCog aria-hidden="true" />, children: [
