@@ -3,7 +3,7 @@ import PeriodFilter,{usePeriodFilter,dataLocal} from "@/components/period-filter
 import { useLocation, useNavigate } from "react-router-dom";
 import api from "@/services/api";
 import { formatPersonName } from "@/context/UserContext";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { FaChartLine, FaUsers, FaCalendarAlt, FaDollarSign, FaLayerGroup, FaChevronDown, FaChevronRight, FaRegCalendarTimes, FaWallet, FaStar, FaCheckCircle, FaBullseye, FaCog, FaUserPlus, FaSyncAlt, FaUserClock, FaTrophy, FaCrown, FaHeart } from "react-icons/fa";
 import { useTheme } from "@/context/ThemeContext";
 import { useUser } from "@/context/UserContext";
@@ -575,9 +575,24 @@ export default function AnaliseDados() {
   const [erro, setErro] = useState("");
   useEffect(() => { if (erro) showNotification({type:"error",title:t("analytics.error"),message:erro}); }, [erro, showNotification, t]);
   const [profissionais, setProfissionais] = useState<Profissional[]>([]);
-  const [professionalFilter, setProfessionalFilter] = useState("TODOS");
+  const professionalStorageKey=usuario?.Id&&usuario.Papel==="EMPRESA"?`nexoelo:metrics:professional:v1:${usuario.Id}`:"";
+  const storedProfessional=useMemo(()=>{
+    if(!professionalStorageKey)return "TODOS";
+    try{const value=window.localStorage.getItem(professionalStorageKey);return value&&/^\d+$/.test(value)?value:"TODOS";}catch{return "TODOS";}
+  },[professionalStorageKey]);
+  const [professionalSelection,setProfessionalSelection]=useState<{key:string;value:string}|null>(null);
+  const professionalFilter=professionalStorageKey?(professionalSelection?.key===professionalStorageKey?professionalSelection.value:storedProfessional):"TODOS";
+  const setProfessionalFilter=useCallback((value:string)=>{
+    if(!professionalStorageKey)return;
+    setProfessionalSelection({key:professionalStorageKey,value});
+    try{window.localStorage.setItem(professionalStorageKey,value);}catch{/* Storage is optional. */}
+  },[professionalStorageKey]);
+  const [professionalOptionsOwner,setProfessionalOptionsOwner]=useState("");
+  useEffect(()=>{
+    if(professionalStorageKey&&professionalOptionsOwner===professionalStorageKey&&professionalFilter!=="TODOS"&&!profissionais.some(item=>String(item.Id)===professionalFilter))setProfessionalFilter("TODOS");
+  },[professionalStorageKey,professionalOptionsOwner,professionalFilter,profissionais,setProfessionalFilter]);
   const movementDays=useMemo(()=>[...new Set(historico.map(item=>new Date(item.DataAgendamento)).filter(date=>Number.isFinite(date.getTime())).map(dataLocal))].sort().reverse(),[historico]);
-  const filter=usePeriodFilter(movementDays,carregando);
+  const filter=usePeriodFilter(movementDays,carregando,"metrics");
   const {range,periodoValido}=filter;
   const periodFilter=range.inicio+":"+range.fim;
   const rangeLabel=range.inicio&&range.fim?range.inicio.split("-").reverse().join("/")+" – "+range.fim.split("-").reverse().join("/"):"—";
@@ -605,13 +620,14 @@ export default function AnaliseDados() {
   }, [usuario?.Id, permitido]);
 
   useEffect(() => {
+    setProfessionalOptionsOwner("");
     if (!usuario?.Id || usuario.Papel !== "EMPRESA") { setProfissionais([]); return; }
     let active = true;
     listarProfissionaisEmpresa(usuario.Id)
-      .then(items => { if (active) setProfissionais(items); })
+      .then(items => { if (active) { setProfissionais(items); setProfessionalOptionsOwner(professionalStorageKey); } })
       .catch(() => { if (active) setProfissionais([]); });
     return () => { active = false; };
-  }, [usuario?.Id, usuario?.Papel]);
+  }, [usuario?.Id, usuario?.Papel, professionalStorageKey]);
 
   usePageRevalidation(async () => {
     if (!usuario?.Id || !permitido) return;
@@ -620,7 +636,7 @@ export default function AnaliseDados() {
       setHistorico(history);
       setErro("");
       if (usuario.Papel === "EMPRESA") {
-        try { setProfissionais(await listarProfissionaisEmpresa(usuario.Id)); } catch { /* retain options */ }
+        try { setProfissionais(await listarProfissionaisEmpresa(usuario.Id)); setProfessionalOptionsOwner(professionalStorageKey); } catch { /* retain options */ }
       }
     } catch { /* retain the last good data during temporary network failures */ }
   }, { enabled: Boolean(usuario?.Id) && permitido });
