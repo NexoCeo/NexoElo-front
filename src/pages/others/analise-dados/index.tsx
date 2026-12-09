@@ -61,23 +61,41 @@ function MetricsLineChart({label,points,resetKey,showAllLabels=false}:{label:str
   </div>;
 }
 
-function LatestAppointmentCards({items,pt,resetKey}:{items:{id:number|string;name:string;date:string;service:string;value:string;status:string;statusKey:string}[];pt:boolean;resetKey:string}) {
-  const [expanded,setExpanded]=useState<number|string|null>(null);
+function FixedScrollableMetricPanel({title,children,compact=false}:{title:string;children:ReactNode;compact?:boolean}) {
+  return <section className={`${styles.dashboardPanel} ${styles.fixedScrollablePanel}${compact?" "+styles.latestAppointmentsPanel:""}`} tabIndex={0} aria-label={title}>
+    <div className={styles.fixedScrollableContent}>{children}</div>
+  </section>;
+}
+
+function useMetricSubcardExpansion<Key extends string|number>(resetKey:string) {
+  const [expanded,setExpanded]=useState<Key|null>(null);
   useEffect(()=>setExpanded(null),[resetKey]);
+  const toggle=(key:Key)=>setExpanded(current=>current===key?null:key);
+  return {expanded,toggle};
+}
+
+function ExpandableMetricSubcard({identity,state,open,disabled=false,onToggle,children}:{identity:ReactNode;state:ReactNode;open:boolean;disabled?:boolean;onToggle:()=>void;children:ReactNode}) {
+  return <article className={styles.latestCard}>
+    <button type="button" className={styles.latestCardToggle} disabled={disabled} style={disabled?{cursor:"default"}:undefined} aria-expanded={open} onClick={onToggle}>
+      {identity}
+      <span className={styles.latestCardState}>{state}{!disabled&&<FaChevronDown aria-hidden="true" style={{transform:open?"rotate(180deg)":undefined}}/>}</span>
+    </button>
+    {open&&<div className={styles.latestCardDetails}>{children}</div>}
+  </article>;
+}
+
+function LatestAppointmentCards({items,pt,resetKey}:{items:{id:number|string;name:string;date:string;service:string;value:string;status:string;statusKey:string}[];pt:boolean;resetKey:string}) {
+  const {expanded,toggle}=useMetricSubcardExpansion<number|string>(resetKey);
   return <div className={styles.latestCards}>{items.map(item=>{
     const open=expanded===item.id;
     const color=item.statusKey==="CONCLUIDO"?"#38d59d":item.statusKey==="CANCELADO"?"#fb7185":"#439eff";
-    return <article key={item.id} className={styles.latestCard}>
-      <button type="button" className={styles.latestCardToggle} aria-expanded={open} onClick={()=>setExpanded(current=>current===item.id?null:item.id)}>
-        <span className={styles.latestCardIdentity}><strong>{item.name}</strong><time>{item.date}</time></span>
-        <span className={styles.latestCardState}><span style={{color}}>{item.status}</span><FaChevronDown aria-hidden="true" style={{transform:open?"rotate(180deg)":undefined}}/></span>
-      </button>
-      {open&&<div className={styles.latestCardDetails}>
+    return <ExpandableMetricSubcard key={item.id} open={open} onToggle={()=>toggle(item.id)}
+      identity={<span className={styles.latestCardIdentity}><strong>{item.name}</strong><time>{item.date}</time></span>}
+      state={<span style={{color}}>{item.status}</span>}>
         <span>{pt?"Serviço":"Service"}</span>
         <strong>{item.service||"—"}</strong>
         <div><span>{pt?"Valor do serviço":"Service value"}</span><strong>{item.value}</strong></div>
-      </div>}
-    </article>;
+    </ExpandableMetricSubcard>;
   })}</div>;
 }
 
@@ -149,12 +167,9 @@ function StatusDonut<K extends string>({title,icon,rows,total,centerLabel,pt,ava
 type PaymentGroupKey = "received" | "pending" | "unknown" | "other";
 type PaymentGroup = {key:PaymentGroupKey;label:string;color:string;items:Agendamento[];value:number};
 function PaymentStatusCard({groups,total,pt,available,money,amount,resetKey}:{groups:PaymentGroup[];total:number;pt:boolean;available:boolean;money:(value:number)=>string;amount:(item:Agendamento)=>number;resetKey:string}) {
-  const [expanded,setExpanded]=useState<PaymentGroupKey|null>(null);
-  useEffect(()=>setExpanded(null),[resetKey]);
-  const toggle=(key:PaymentGroupKey)=>setExpanded(current=>current===key?null:key);
+  const {expanded,toggle}=useMetricSubcardExpansion<PaymentGroupKey>(resetKey);
   const title=pt?"Situação dos pagamentos":"Payment status";
-  return <section className={`${styles.dashboardPanel} ${styles.paymentStatusPanel}`} tabIndex={0} aria-label={title}>
-    <div className={styles.paymentStatusContent}>
+  return <FixedScrollableMetricPanel title={title}>
     <h2><FaDollarSign aria-hidden="true"/>{title}</h2>
     <div style={{display:"grid",justifyItems:"center",margin:"12px 0 20px",minWidth:0}}>
       <DonutRing title={title} rows={groups.map(group=>({key:group.key,label:group.label,color:group.color,count:group.value}))} total={total} centerLabel={pt?"Total concluído":"Total completed"} pt={pt} available={available} formatValue={money} large onSelect={toggle}/>
@@ -164,15 +179,12 @@ function PaymentStatusCard({groups,total,pt,available,money,amount,resetKey}:{gr
         const open=available&&expanded===group.key&&group.items.length>0;
         const count=group.items.length;
         const countLabel=group.key==="unknown"||group.key==="other"?(pt?(count===1?"registro":"registros"):(count===1?"record":"records")):(pt?(count===1?"pagamento":"pagamentos"):(count===1?"payment":"payments"));
-        return <article className={styles.latestCard} key={group.key}>
-          <button type="button" className={styles.latestCardToggle} disabled={!available||count===0} style={{cursor:available&&count>0?"pointer":"default"}} aria-expanded={open} onClick={()=>toggle(group.key)}>
-            <span style={{display:"flex",alignItems:"center",gap:9,minWidth:0}}>
+        return <ExpandableMetricSubcard key={group.key} open={open} disabled={!available||count===0} onToggle={()=>toggle(group.key)}
+          identity={<span style={{display:"flex",alignItems:"center",gap:9,minWidth:0}}>
               <span aria-hidden="true" style={{width:10,height:10,borderRadius:"50%",background:group.color,flexShrink:0}}/>
               <span className={styles.latestCardIdentity}><strong style={{color:group.color}}>{group.label}</strong><time>{available?count+" "+countLabel:"—"}</time></span>
-            </span>
-            <span className={styles.latestCardState}><strong style={{fontSize:13,fontVariantNumeric:"tabular-nums"}}>{available?money(group.value):"—"}</strong>{available&&count>0&&<FaChevronDown aria-hidden="true" style={{transform:open?"rotate(180deg)":undefined}}/>}</span>
-          </button>
-          {open&&<div className={styles.latestCardDetails}>
+            </span>}
+          state={<strong style={{fontSize:13,fontVariantNumeric:"tabular-nums"}}>{available?money(group.value):"—"}</strong>}>
             {[...group.items].sort((a,b)=>b.DataAgendamento.localeCompare(a.DataAgendamento)).map(item=><div key={item.Id} style={{borderBottom:"1px solid var(--analysis-border)",paddingBottom:8}}>
               <span style={{display:"grid",gap:4,minWidth:0,flex:1,textAlign:"left",overflowWrap:"anywhere"}}>
                 <strong style={{textAlign:"left",color:"var(--analysis-text)"}}>{formatPersonName(item.ClienteNome)||`Cliente #${item.ClienteId}`}</strong>
@@ -182,13 +194,11 @@ function PaymentStatusCard({groups,total,pt,available,money,amount,resetKey}:{gr
               </span>
               <strong style={{flexShrink:0}}>{money(amount(item))}</strong>
             </div>)}
-          </div>}
-        </article>;
+        </ExpandableMetricSubcard>;
       })}
     </div>
     <p className={styles.note}>{pt?"Valores dos serviços concluídos, agrupados pela situação de pagamento registrada. Valores sem confirmação não representam pagamentos recebidos.":"Completed service values grouped by recorded payment status. Unconfirmed values do not represent received payments."}</p>
-    </div>
-  </section>;
+  </FixedScrollableMetricPanel>;
 }
 
 type CustomerEvolutionPoint = { key:string; label:string; range:string; fresh:number; recurring:number };
@@ -1045,13 +1055,13 @@ export default function AnaliseDados() {
           {!topServices.length && <p className={styles.dashboardEmpty}>Nenhum serviço concluído no período.</p>}
         </div>
       </section>
-      <section className={styles.dashboardPanel}>
+      <FixedScrollableMetricPanel title={pt?"Últimos agendamentos":"Latest appointments"} compact>
         <div className={styles.latestTitle}><h2><FaCalendarAlt aria-hidden="true"/> Últimos agendamentos</h2></div>
         <div className={styles.latestList}>
           <LatestAppointmentCards items={latestBookings.map(item=>({id:item.Id,name:formatPersonName(item.ClienteNome)||`Cliente #${item.ClienteId}`,date:new Intl.DateTimeFormat(pt?"pt-BR":"en-GB",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(item.DataAgendamento)).replace(","," ·"),service:item.ServicoNome,value:dashboardMoney(Number(item.ValorServico??item.Valor??0)||0),status:nomeStatus(item.Status),statusKey:item.Status?.toUpperCase()??""}))} pt={pt} resetKey={periodFilter+":"+professionalFilter}/>
           {!latestBookings.length && <p className={styles.dashboardEmpty}>Nenhum agendamento no período.</p>}
         </div>
-      </section>
+      </FixedScrollableMetricPanel>
     </div>
     </>}
   </main>;
