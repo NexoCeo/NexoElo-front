@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import api from "@/services/api";
 import { formatPersonName } from "@/context/UserContext";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { FaChartLine, FaUsers, FaCalendarAlt, FaDollarSign, FaLayerGroup, FaChevronDown, FaChevronRight, FaRegCalendarTimes, FaWallet, FaStar, FaCheckCircle, FaBullseye, FaCog, FaUserPlus, FaSyncAlt, FaUserClock, FaTrophy, FaCrown, FaHeart } from "react-icons/fa";
+import { FaChartLine, FaUsers, FaCalendarAlt, FaDollarSign, FaLayerGroup, FaChevronDown, FaChevronRight, FaRegCalendarTimes, FaWallet, FaStar, FaCheckCircle, FaBullseye, FaCog, FaUserPlus, FaSyncAlt, FaUserClock, FaTrophy, FaCrown, FaHeart, FaReceipt, FaCalendarCheck, FaClock, FaHandHoldingUsd, FaMoneyCheckAlt, FaUserCheck, FaUserTimes, FaChartPie, FaChartBar, FaCalendarWeek, FaExclamationTriangle } from "react-icons/fa";
 import { useTheme } from "@/context/ThemeContext";
 import { useUser } from "@/context/UserContext";
 import { listarHistoricoAgendamentos } from "@/services/agendamento-service";
@@ -170,7 +170,7 @@ function PaymentStatusCard({groups,total,pt,available,money,amount,resetKey}:{gr
   const {expanded,toggle}=useMetricSubcardExpansion<PaymentGroupKey>(resetKey);
   const title=pt?"Situação dos pagamentos":"Payment status";
   return <FixedScrollableMetricPanel title={title}>
-    <h2><FaDollarSign aria-hidden="true"/>{title}</h2>
+    <h2><FaWallet aria-hidden="true"/>{title}</h2>
     <div style={{display:"grid",justifyItems:"center",margin:"12px 0 20px",minWidth:0}}>
       <DonutRing title={title} rows={groups.map(group=>({key:group.key,label:group.label,color:group.color,count:group.value}))} total={total} centerLabel={pt?"Total concluído":"Total completed"} pt={pt} available={available} formatValue={money} large onSelect={toggle}/>
     </div>
@@ -878,7 +878,7 @@ export default function AnaliseDados() {
   ]);
   const zeroAsDash = activeTab === "finance" || activeTab === "customers" || activeTab === "occupancy" || activeTab === "overview";
   const metric = (label: string, value: string | number, icon = <FaChartLine />, detail?: ReactNode) => <div className={styles.dashboardMetric} key={label}><span className={styles.dashboardIcon}>{icon}</span><div><span>{label}</span><strong>{zeroAsDash && zeroMetricValues.has(value) ? "—" : value}</strong>{detail}</div></div>;
-  const ranking = (title: string, rows: { name: string; count: number; display?: string; onSelect?: () => void }[]) => <section className={styles.dashboardPanel}><h2><FaChartLine aria-hidden="true" />{title}</h2><div className={styles.popularList}>{rows.map((row, index) => {
+  const ranking = (title: string, rows: { name: string; count: number; display?: string; onSelect?: () => void }[], icon:ReactNode = <FaChartLine aria-hidden="true" />) => <section className={styles.dashboardPanel}><h2>{icon}{title}</h2><div className={styles.popularList}>{rows.map((row, index) => {
     const content = <><span title={row.name}>{row.name}</span><div className={styles.popularTrack}><span style={{ width: (100 * row.count / Math.max(1, ...rows.map(r => r.count))) + "%" }} /></div><strong>{row.display ?? row.count}</strong></>;
     return row.onSelect ? <button type="button" key={index} className={styles.popularRow} style={{width:"100%",background:"transparent",borderTop:0,borderLeft:0,borderRight:0,color:"inherit",fontFamily:"inherit",textAlign:"left",padding:"0",cursor:"pointer",boxSizing:"border-box"}} aria-label={(pt ? "Ver agendamentos de " : "View appointments for ") + row.name} onClick={row.onSelect}>{content}</button> : <div className={styles.popularRow} key={index}>{content}</div>;
   })}{!rows.length && <p className={styles.dashboardEmpty}>{pt ? "Sem dados no período." : "No data for this period."}</p>}</div></section>;
@@ -896,9 +896,9 @@ export default function AnaliseDados() {
     {activeTab === "finance" && <>
       <section className={`${styles.dashboardMetrics} ${styles.financeMetrics}`}>
         {metric(pt ? "Valor concluído" : "Completed value", dashboardMoney(recordedRevenue), <FaDollarSign />, comparison(recordedRevenue,previousRevenue))}
-        {metric(pt ? "Ticket médio" : "Average ticket", dashboardMoney(averageTicket), <FaChartLine />, comparison(averageTicket,previousTicket))}
-        {metric(pt ? "Valor recebido" : "Received value", dashboardMoney(receivedValue), <FaCheckCircle />, <span>{pt?"Pagamentos confirmados":"Confirmed payments"}</span>)}
-        {metric(pt ? "Valor a receber" : "Receivable value", dashboardMoney(pendingValue), <FaWallet />, <span>{pendingBookings.length} {pt?"pagamentos pendentes":"pending payments"}</span>)}
+        {metric(pt ? "Ticket médio" : "Average ticket", dashboardMoney(averageTicket), <FaReceipt />, comparison(averageTicket,previousTicket))}
+        {metric(pt ? "Valor recebido" : "Received value", dashboardMoney(receivedValue), <FaHandHoldingUsd />, <span>{pt?"Pagamentos confirmados":"Confirmed payments"}</span>)}
+        {metric(pt ? "Valor a receber" : "Receivable value", dashboardMoney(pendingValue), <FaMoneyCheckAlt />, <span>{pendingBookings.length} {pt?"pagamentos pendentes":"pending payments"}</span>)}
         {metric(pt ? "Valor agendado" : "Scheduled value", dashboardMoney(scheduled.reduce((sum, item) => sum + amount(item), 0)), <FaCalendarAlt />, <span>{pt?"Agendamentos ativos":"Active appointments"}</span>)}
         {metric(pt ? "Valor cancelado" : "Cancelled value", dashboardMoney(cancelled.reduce((sum, item) => sum + amount(item), 0)), <FaRegCalendarTimes />, <span>{cancelled.length} {pt?"cancelamentos":"cancellations"}</span>)}
       </section>
@@ -920,7 +920,7 @@ export default function AnaliseDados() {
       </div>
       <div className={styles.dashboardCharts} ref={interactiveChartsRef}>
       <section className={styles.dashboardPanel}>
-        <div className={styles.revenueTitle}><h2><FaDollarSign aria-hidden="true" /> Valor concluído por semana</h2><strong>{dashboardMoney(recordedRevenue)}</strong></div>
+        <div className={styles.revenueTitle}><h2><FaChartBar aria-hidden="true" /> Valor concluído por semana</h2><strong>{dashboardMoney(recordedRevenue)}</strong></div>
         <div className={styles.weekChart} role="group" aria-label={`Valores dos agendamentos concluídos por semana: ${dashboardMoney(recordedRevenue)} no período`}>
           {weeklyRevenue.map((week,index) => {
             const selected = chartDetail?.kind === "week" && chartDetail.index === index;
@@ -945,19 +945,19 @@ export default function AnaliseDados() {
     </>}
     {activeTab === "customers" && <>
       <section className={`${styles.dashboardMetrics} ${styles.customerMetrics}`}>
-        {metric(pt ? "Clientes atendidos" : "Customers served", periodoValido&&!erro?distinctCustomers:"—", <FaUsers />, <span>{periodoValido&&!erro?concludedHistory.length:"—"} {pt?"atendimentos concluídos":"completed appointments"}</span>)}
+        {metric(pt ? "Clientes atendidos" : "Customers served", periodoValido&&!erro?distinctCustomers:"—", <FaUserCheck />, <span>{periodoValido&&!erro?concludedHistory.length:"—"} {pt?"atendimentos concluídos":"completed appointments"}</span>)}
         {metric(pt?"Novos clientes":"New customers",recurrence?.fresh??"—",<FaUserPlus/>,<span>{pt?"Primeiro atendimento":"First appointment"}</span>)}
         {metric(pt ? "Clientes recorrentes" : "Returning customers", recurrence?.recurring ?? "—", <FaSyncAlt />)}
-        {metric(pt ? "Clientes inativos" : "Inactive customers", recurrence?.inactive ?? "—", <FaUserClock />)}
+        {metric(pt ? "Clientes inativos" : "Inactive customers", recurrence?.inactive ?? "—", <FaUserTimes />)}
         {metric(pt ? "Valor médio por cliente" : "Average value per customer", periodoValido&&!erro?dashboardMoney(distinctCustomers ? recordedRevenue / distinctCustomers : 0):"—", <FaWallet />)}
-        {metric(pt ? "Retorno médio" : "Average return interval", recurrence?.averageReturnDays!=null ? new Intl.NumberFormat(pt?"pt-BR":"en-US",{maximumFractionDigits:0,style:"unit",unit:"day",unitDisplay:"long"}).format(Math.round(recurrence.averageReturnDays)) : "—", <FaCalendarAlt />)}
+        {metric(pt ? "Retorno médio" : "Average return interval", recurrence?.averageReturnDays!=null ? new Intl.NumberFormat(pt?"pt-BR":"en-US",{maximumFractionDigits:0,style:"unit",unit:"day",unitDisplay:"long"}).format(Math.round(recurrence.averageReturnDays)) : "—", <FaClock />)}
         {metric(pt?"Clientes VIP":"VIP customers",periodoValido&&!erro?customerHighlights.vip:"—",<FaCrown/>,<span>{pt?"Maior valor acumulado":"Highest accumulated value"}</span>)}
         {metric(pt?"Clientes fiéis":"Loyal customers",periodoValido&&!erro?customerHighlights.loyal:"—",<FaHeart/>,<span>{pt?"Alta frequência de retorno":"High return frequency"}</span>)}
-        {metric(pt?"Em risco de inatividade":"At risk of inactivity",!erro&&customerHighlights.eligible>0?customerHighlights.risk:"—",<FaUserClock/>,<span>{pt?"Retorno habitual atrasado":"Overdue habitual return"}</span>)}
+        {metric(pt?"Em risco de inatividade":"At risk of inactivity",!erro&&customerHighlights.eligible>0?customerHighlights.risk:"—",<FaExclamationTriangle/>,<span>{pt?"Retorno habitual atrasado":"Overdue habitual return"}</span>)}
       </section>
       <p className={`${styles.note} ${styles.customerMetricsNote}`}>{pt?"VIP: 20% dos clientes com maior valor concluído positivo (inclui empates). Fiéis: 3 ou mais datas de atendimento concluído no período. Risco: retorno acima do intervalo habitual, com histórico suficiente até hoje. Os grupos podem se sobrepor.":"VIP: top 20% by positive completed value (including ties). Loyal: at least 3 distinct completed visit dates in the period. Risk: beyond usual return interval, with sufficient history up to today. Groups may overlap."}</p>
       <div className={styles.customerLayout}>
-      <StatusDonut title={pt?"Perfil dos clientes":"Customer profile"} icon={<FaUsers aria-hidden="true"/>} rows={segmentRows.map((row,index)=>({...row,percent:[customerSegments.recurringPercent,customerSegments.freshPercent,customerSegments.inactivePercent][index]}))} total={customerSegments.total} centerLabel={pt?"Clientes":"Customers"} pt={pt} available={Boolean(recurrence)} busy={periodoValido&&!recurrence&&!recurrenceError} onSelect={recurrence?.clients?setSegmentDetail:undefined}/>
+      <StatusDonut title={pt?"Perfil dos clientes":"Customer profile"} icon={<FaChartPie aria-hidden="true"/>} rows={segmentRows.map((row,index)=>({...row,percent:[customerSegments.recurringPercent,customerSegments.freshPercent,customerSegments.inactivePercent][index]}))} total={customerSegments.total} centerLabel={pt?"Clientes":"Customers"} pt={pt} available={Boolean(recurrence)} busy={periodoValido&&!recurrence&&!recurrenceError} onSelect={recurrence?.clients?setSegmentDetail:undefined}/>
       {selectedSegment && recurrence?.clients && createPortal(<Modal open={true} title={selectedSegment.label} onClose={()=>setSegmentDetail(null)}>
         <p style={{color:"var(--theme-text-muted)"}}>{selectedSegment.count} {pt?"clientes":"customers"} · {rangeLabel}</p>
         <div style={{display:"grid",gap:10}}>
@@ -972,19 +972,19 @@ export default function AnaliseDados() {
       </Modal>,document.body)}
       <CustomerEvolutionCard points={customerEvolution} pt={pt} available={periodoValido&&!erro} resetKey={periodFilter+":"+professionalFilter}/>
       </div>
-      <div className={styles.dashboardCharts}>{ranking(pt ? "Clientes por atendimentos" : "Customers by appointments", [...customers.values()].sort((a,b) => b.count-a.count))}{ranking(pt ? "Clientes por valor concluído" : "Customers by completed value", [...customers.values()].sort((a,b) => b.value-a.value).map(row => ({name:row.name,count:row.value,display:dashboardMoney(row.value)})))}</div>
+      <div className={styles.dashboardCharts}>{ranking(pt ? "Clientes por atendimentos" : "Customers by appointments", [...customers.values()].sort((a,b) => b.count-a.count), <FaUserCheck aria-hidden="true"/>)}{ranking(pt ? "Clientes por valor concluído" : "Customers by completed value", [...customers.values()].sort((a,b) => b.value-a.value).map(row => ({name:row.name,count:row.value,display:dashboardMoney(row.value)})), <FaHandHoldingUsd aria-hidden="true"/>)}</div>
       <CustomerReturnPanels customers={returnCustomers} professional={professionalFilter} pt={pt} available={!erro} money={dashboardMoney} formatDate={formatarHorario}/>
       <CustomerRankingCard customers={rankingCustomers} pt={pt} available={periodoValido&&!erro} money={dashboardMoney} formatDate={formatarHorario} resetKey={periodFilter+":"+professionalFilter}/>
     </>}
     {activeTab === "team" && <>
       <section className={styles.dashboardMetrics}>
         {metric(pt ? "Profissionais com agendamentos" : "Professionals with bookings", team.size, <FaUsers />)}
-        {metric(pt ? "Agendamentos únicos da equipe" : "Unique team bookings", teamBookings.size)}
-        {metric(pt ? "Agendamentos únicos concluídos" : "Unique completed bookings", teamCompletedBookings.size)}
+        {metric(pt ? "Agendamentos únicos da equipe" : "Unique team bookings", teamBookings.size, <FaCalendarAlt />)}
+        {metric(pt ? "Agendamentos únicos concluídos" : "Unique completed bookings", teamCompletedBookings.size, <FaCalendarCheck />)}
       </section>
       <div className={styles.dashboardCharts}>
-        {ranking(pt ? "Participações por profissional" : "Bookings per professional", [...team.entries()].sort((a,b) => b[1].count-a[1].count).map(([id,row]) => ({name:row.name,count:row.count,onSelect:()=>setTeamDetail({id,completedOnly:false})})))}
-        {ranking(pt ? "Participações em agendamentos concluídos" : "Completed bookings per professional", [...team.entries()].sort((a,b) => b[1].completed-a[1].completed).map(([id,row]) => ({name:row.name,count:row.completed,onSelect:()=>setTeamDetail({id,completedOnly:true})})))}
+        {ranking(pt ? "Participações por profissional" : "Bookings per professional", [...team.entries()].sort((a,b) => b[1].count-a[1].count).map(([id,row]) => ({name:row.name,count:row.count,onSelect:()=>setTeamDetail({id,completedOnly:false})})), <FaUsers aria-hidden="true"/>)}
+        {ranking(pt ? "Participações em agendamentos concluídos" : "Completed bookings per professional", [...team.entries()].sort((a,b) => b[1].completed-a[1].completed).map(([id,row]) => ({name:row.name,count:row.completed,onSelect:()=>setTeamDetail({id,completedOnly:true})})), <FaCalendarCheck aria-hidden="true"/>)}
       </div>
       {teamDetail && selectedTeamMember && createPortal(
         <Modal open={true} title={selectedTeamMember.name} onClose={() => setTeamDetail(null)}>
@@ -1006,21 +1006,21 @@ export default function AnaliseDados() {
       <p className={styles.note}>{pt ? `Participações: ${teamParticipationTotal} no total, ${teamCompletedParticipationTotal} em agendamentos concluídos. Um agendamento com mais de um profissional é contado uma vez nos indicadores e uma vez para cada profissional no ranking.` : `Participations: ${teamParticipationTotal} total, ${teamCompletedParticipationTotal} in completed bookings. A booking with multiple professionals counts once in the indicators and once per professional in the rankings.`}</p>
     </>}
     {activeTab === "occupancy" && <>
-      <section className={styles.dashboardMetrics}>{metric(pt ? "Agendados e concluídos" : "Scheduled and completed", occupied.length)}{metric(pt ? "Horas reservadas conhecidas" : "Known booked hours", (bookedMinutes/60).toLocaleString(pt ? "pt-BR" : "en-US",{maximumFractionDigits:2})+" h")}{metric(pt ? "Dias com reservas" : "Days with bookings", new Set(occupied.map(item => new Date(item.DataAgendamento).getDate())).size)}{metric(pt ? "Cancelamentos" : "Cancellations", cancelled.length)}</section>
-      <div className={styles.dashboardCharts}>{ranking(pt ? "Reservas por horário de início" : "Bookings by start hour", hourly)}{ranking(pt ? "Reservas por dia" : "Bookings by day", dailyCounts.map(day => ({name:day.date.slice(5).split("-").reverse().join("/"),count:occupied.filter(item => dataLocal(new Date(item.DataAgendamento)) === day.date).length})).filter(day => day.count > 0))}</div>
+      <section className={styles.dashboardMetrics}>{metric(pt ? "Agendados e concluídos" : "Scheduled and completed", occupied.length, <FaCalendarCheck />)}{metric(pt ? "Horas reservadas conhecidas" : "Known booked hours", (bookedMinutes/60).toLocaleString(pt ? "pt-BR" : "en-US",{maximumFractionDigits:2})+" h", <FaClock />)}{metric(pt ? "Dias com reservas" : "Days with bookings", new Set(occupied.map(item => new Date(item.DataAgendamento).getDate())).size, <FaCalendarWeek />)}{metric(pt ? "Cancelamentos" : "Cancellations", cancelled.length, <FaRegCalendarTimes />)}</section>
+      <div className={styles.dashboardCharts}>{ranking(pt ? "Reservas por horário de início" : "Bookings by start hour", hourly, <FaClock aria-hidden="true"/>)}{ranking(pt ? "Reservas por dia" : "Bookings by day", dailyCounts.map(day => ({name:day.date.slice(5).split("-").reverse().join("/"),count:occupied.filter(item => dataLocal(new Date(item.DataAgendamento)) === day.date).length})).filter(day => day.count > 0), <FaCalendarWeek aria-hidden="true"/>)}</div>
       <p className={styles.note}>{pt ? "Horas calculadas apenas para reservas com duração informada. A taxa de ocupação exige a capacidade disponível da agenda." : "Hours include bookings with known duration only. Occupancy rate requires available calendar capacity."} ({knownDuration.length}/{occupied.length})</p>
     </>}
     {activeTab === "overview" && <>
     <section className={`${styles.dashboardMetrics} ${styles.overviewMetrics}`} aria-label="Indicadores do período">
       {metric("Agendamentos", metricsHistory.length, <FaCalendarAlt />)}
       {metric("Valor concluído", dashboardMoney(recordedRevenue), <FaDollarSign />)}
-      {metric("Clientes atendidos", distinctCustomers, <FaUsers />)}
-      {metric("Ticket médio", dashboardMoney(averageTicket), <FaLayerGroup />)}
+      {metric("Clientes atendidos", distinctCustomers, <FaUserCheck />)}
+      {metric("Ticket médio", dashboardMoney(averageTicket), <FaReceipt />)}
        {metric(pt ? "Taxa de conclusão" : "Completion rate", new Intl.NumberFormat(pt ? "pt-BR" : "en-US",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(metricsHistory.length ? concludedHistory.length / metricsHistory.length : 0), <FaCheckCircle />)}
        {metric(pt ? "Taxa de cancelamento" : "Cancellation rate", new Intl.NumberFormat(pt ? "pt-BR" : "en-US",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}).format(metricsHistory.length ? cancelled.length / metricsHistory.length : 0), <FaRegCalendarTimes />)}
     </section>
     <div className={styles.dashboardCharts}>
-    <StatusDonut<"scheduled"|"completed"|"cancelled"> flush title={pt?"Status dos agendamentos":"Appointment status"} icon={<FaCalendarAlt aria-hidden="true"/>} rows={[{key:"scheduled",label:pt?"Agendados":"Scheduled",count:metricsHistory.filter(item=>item.Status?.toUpperCase()==="AGENDADO").length,color:"#3b82f6"},{key:"completed",label:pt?"Concluídos":"Completed",count:concludedHistory.length,color:"#22c55e"},{key:"cancelled",label:pt?"Cancelados":"Cancelled",count:cancelled.length,color:"#fb7185"}]} total={occupied.length+cancelled.length} centerLabel={pt?"Agendamentos":"Appointments"} pt={pt} onSelect={key=>{if((key==="scheduled"?scheduled:key==="completed"?concludedHistory:cancelled).length)setAppointmentStatusDetail(key);}}/>
+    <StatusDonut<"scheduled"|"completed"|"cancelled"> flush title={pt?"Status dos agendamentos":"Appointment status"} icon={<FaChartPie aria-hidden="true"/>} rows={[{key:"scheduled",label:pt?"Agendados":"Scheduled",count:metricsHistory.filter(item=>item.Status?.toUpperCase()==="AGENDADO").length,color:"#3b82f6"},{key:"completed",label:pt?"Concluídos":"Completed",count:concludedHistory.length,color:"#22c55e"},{key:"cancelled",label:pt?"Cancelados":"Cancelled",count:cancelled.length,color:"#fb7185"}]} total={occupied.length+cancelled.length} centerLabel={pt?"Agendamentos":"Appointments"} pt={pt} onSelect={key=>{if((key==="scheduled"?scheduled:key==="completed"?concludedHistory:cancelled).length)setAppointmentStatusDetail(key);}}/>
     {appointmentStatusDetail&&statusItems.length>0&&createPortal(<StatusAppointmentsDetail items={statusItems} title={appointmentStatusDetail==="scheduled"?(pt?"Agendados":"Scheduled"):appointmentStatusDetail==="completed"?(pt?"Concluídos":"Completed"):(pt?"Cancelados":"Cancelled")} pt={pt} onClose={()=>setAppointmentStatusDetail(null)}/>,document.body)}
 
       <section className={styles.dashboardPanel}>
