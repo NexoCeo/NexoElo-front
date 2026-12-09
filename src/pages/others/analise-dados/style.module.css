@@ -670,3 +670,18 @@
 .returnProfileButton:hover{background:var(--theme-primary-soft)}
 .returnFilters button:focus-visible,.returnProfileButton:focus-visible,.returnList:focus-visible{outline:2px solid var(--analysis-primary);outline-offset:-2px}
 @media(max-width:760px){.returnList{max-height:360px}.returnFilters button{padding:7px 10px}}
+
+/* Recurrence intelligence shares the dashboard panel, grid and progress tracks. */
+.recurrenceIntelligence{display:flex;flex-direction:column;min-width:0}
+.recurrenceIntelligence h2 svg{background:rgba(16,185,129,.14);color:#34d399}
+.recurrenceAverage{display:grid;gap:5px;padding-bottom:15px;border-bottom:1px solid var(--analysis-border)}
+.recurrenceAverage>span{font-size:12px;color:var(--analysis-muted)}
+.recurrenceAverage>strong{font-size:clamp(25px,3vw,36px);font-weight:800;line-height:1.2;color:var(--analysis-text)}
+.recurrenceBars{display:grid;gap:15px;padding:16px 0}
+.recurrenceBar{display:grid;gap:7px;min-width:0}
+.recurrenceBar>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px}
+.recurrenceBar>div:first-child>span{min-width:0;overflow-wrap:anywhere}
+.recurrenceBar strong{font-variant-numeric:tabular-nums;flex:none}
+.recurrenceInsight{padding:14px 0 0;border-top:1px solid var(--analysis-border)}
+.recurrenceInsight>strong{display:flex;align-items:center;gap:8px;font-size:13px;color:#f59e0b}
+.recurrenceInsight p{font-size:12px;color:var(--analysis-muted);margin:7px 0 0}
