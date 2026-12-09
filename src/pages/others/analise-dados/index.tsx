@@ -3,7 +3,7 @@ import PeriodFilter,{usePeriodFilter,dataLocal} from "@/components/period-filter
 import { useLocation, useNavigate } from "react-router-dom";
 import api from "@/services/api";
 import { formatPersonName } from "@/context/UserContext";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { FaChartLine, FaUsers, FaCalendarAlt, FaDollarSign, FaLayerGroup, FaChevronDown, FaChevronRight, FaRegCalendarTimes, FaWallet, FaStar, FaCheckCircle, FaBullseye, FaCog, FaUserPlus, FaSyncAlt, FaUserClock, FaTrophy, FaCrown, FaHeart } from "react-icons/fa";
 import { useTheme } from "@/context/ThemeContext";
 import { useUser } from "@/context/UserContext";
@@ -150,36 +150,11 @@ type PaymentGroupKey = "received" | "pending" | "unknown" | "other";
 type PaymentGroup = {key:PaymentGroupKey;label:string;color:string;items:Agendamento[];value:number};
 function PaymentStatusCard({groups,total,pt,available,money,amount,resetKey}:{groups:PaymentGroup[];total:number;pt:boolean;available:boolean;money:(value:number)=>string;amount:(item:Agendamento)=>number;resetKey:string}) {
   const [expanded,setExpanded]=useState<PaymentGroupKey|null>(null);
-  const panelRef=useRef<HTMLElement>(null);
-  const contentRef=useRef<HTMLDivElement>(null);
-  const detailsRef=useRef<HTMLDivElement>(null);
-  const [collapsedHeight,setCollapsedHeight]=useState<number>();
-  // Preserve the intrinsic collapsed height, including responsive text wrapping.
-  useLayoutEffect(()=>{
-    const panel=panelRef.current,content=contentRef.current;
-    if(!panel||!content)return;
-    const measure=()=>{
-      const css=window.getComputedStyle(panel);
-      const verticalInsets=parseFloat(css.paddingTop)+parseFloat(css.paddingBottom)+parseFloat(css.borderTopWidth)+parseFloat(css.borderBottomWidth);
-      const detailsHeight=detailsRef.current?.getBoundingClientRect().height??0;
-      const height=Math.ceil(content.getBoundingClientRect().height-detailsHeight+verticalInsets);
-      if(Number.isFinite(height)&&height>0)setCollapsedHeight(height);
-    };
-    measure();
-    if(typeof ResizeObserver==="undefined"){
-      window.addEventListener("resize",measure);
-      return ()=>window.removeEventListener("resize",measure);
-    }
-    const observer=new ResizeObserver(measure);
-    observer.observe(content);
-    if(detailsRef.current)observer.observe(detailsRef.current);
-    return ()=>observer.disconnect();
-  },[expanded,groups.length]);
   useEffect(()=>setExpanded(null),[resetKey]);
   const toggle=(key:PaymentGroupKey)=>setExpanded(current=>current===key?null:key);
   const title=pt?"Situação dos pagamentos":"Payment status";
-  return <section ref={panelRef} className={`${styles.dashboardPanel} ${styles.paymentStatusPanel}`} style={{maxHeight:collapsedHeight}} tabIndex={0} aria-label={title}>
-    <div ref={contentRef} className={styles.paymentStatusContent}>
+  return <section className={`${styles.dashboardPanel} ${styles.paymentStatusPanel}`} tabIndex={0} aria-label={title}>
+    <div className={styles.paymentStatusContent}>
     <h2><FaDollarSign aria-hidden="true"/>{title}</h2>
     <div style={{display:"grid",justifyItems:"center",margin:"12px 0 20px",minWidth:0}}>
       <DonutRing title={title} rows={groups.map(group=>({key:group.key,label:group.label,color:group.color,count:group.value}))} total={total} centerLabel={pt?"Total concluído":"Total completed"} pt={pt} available={available} formatValue={money} large onSelect={toggle}/>
@@ -197,7 +172,7 @@ function PaymentStatusCard({groups,total,pt,available,money,amount,resetKey}:{gr
             </span>
             <span className={styles.latestCardState}><strong style={{fontSize:13,fontVariantNumeric:"tabular-nums"}}>{available?money(group.value):"—"}</strong>{available&&count>0&&<FaChevronDown aria-hidden="true" style={{transform:open?"rotate(180deg)":undefined}}/>}</span>
           </button>
-          {open&&<div ref={detailsRef} className={styles.latestCardDetails}>
+          {open&&<div className={styles.latestCardDetails}>
             {[...group.items].sort((a,b)=>b.DataAgendamento.localeCompare(a.DataAgendamento)).map(item=><div key={item.Id} style={{borderBottom:"1px solid var(--analysis-border)",paddingBottom:8}}>
               <span style={{display:"grid",gap:4,minWidth:0,flex:1,textAlign:"left",overflowWrap:"anywhere"}}>
                 <strong style={{textAlign:"left",color:"var(--analysis-text)"}}>{formatPersonName(item.ClienteNome)||`Cliente #${item.ClienteId}`}</strong>
