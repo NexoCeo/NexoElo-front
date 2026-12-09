@@ -416,10 +416,12 @@
 .grid>.section:first-child .list::-webkit-scrollbar,
 .grid>.appointmentHistory .historyList::-webkit-scrollbar,
 .paymentStatusPanel::-webkit-scrollbar,
+.returnOpportunitiesPanel::-webkit-scrollbar,
 .returnList::-webkit-scrollbar,.profileHistory::-webkit-scrollbar{width:5px}
 .grid>.section:first-child .list::-webkit-scrollbar-thumb,
 .grid>.appointmentHistory .historyList::-webkit-scrollbar-thumb,
 .paymentStatusPanel::-webkit-scrollbar-thumb,
+.returnOpportunitiesPanel::-webkit-scrollbar-thumb,
 .returnList::-webkit-scrollbar-thumb,.profileHistory::-webkit-scrollbar-thumb{background:var(--theme-border-strong);border-radius:99px}
 @media(max-width:1100px){
   .grid>.appointmentHistory .historyHeader,
@@ -631,8 +633,8 @@
 .goalActions .goalCancel{border:1px solid var(--analysis-border);background:transparent;color:var(--analysis-text)}
 
 /* The payment panel owns the scroll, not the expanded subcards. */
-.dashboardPanel.paymentStatusPanel{--payment-panel-height:620px;box-sizing:border-box;height:var(--payment-panel-height);min-height:var(--payment-panel-height);max-height:var(--payment-panel-height);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--theme-border-strong) transparent}
-.paymentStatusPanel::-webkit-scrollbar-track{background:transparent}
+.dashboardPanel.paymentStatusPanel,.dashboardPanel.returnOpportunitiesPanel{box-sizing:border-box;height:var(--fixed-panel-height,620px);min-height:var(--fixed-panel-height,620px);max-height:var(--fixed-panel-height,620px);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--theme-border-strong) transparent}
+.paymentStatusPanel::-webkit-scrollbar-track,.returnOpportunitiesPanel::-webkit-scrollbar-track{background:transparent}
 .paymentStatusContent{display:flow-root;min-width:0}
 .paymentStatusPanel:focus-visible{outline:2px solid var(--analysis-primary);outline-offset:2px}
 
@@ -702,3 +704,11 @@
 .customerMetrics .dashboardMetric:nth-child(8) .dashboardIcon{background:rgba(0,175,109,.17);color:#38d59d}
 .customerMetricsNote{margin:0 0 16px}
 @media(max-width:1100px){.customerMetrics .dashboardMetric:last-child{grid-column:1/-1}}
+
+/* Oportunidades de retorno: altura externa fixa e viewport de dois subcards. */
+.dashboardPanel.returnOpportunitiesPanel{--fixed-panel-height:480px;--return-card-height:74px;--return-card-gap:10px}
+.returnOpportunitiesPanel .returnList{height:calc(2 * var(--return-card-height) + var(--return-card-gap));max-height:calc(2 * var(--return-card-height) + var(--return-card-gap));gap:var(--return-card-gap);grid-auto-rows:max-content;align-content:start}
+.returnOpportunitiesPanel .returnList .latestCardToggle{height:calc(var(--return-card-height) - 2px);padding-block:10px}
+.returnOpportunitiesPanel .returnIdentity .latestCardIdentity{line-height:1.3}
+.returnOpportunitiesPanel .returnIdentity .latestCardIdentity strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.returnOpportunitiesPanel .returnIdentity .latestCardIdentity time{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
