@@ -859,7 +859,14 @@ export default function AnaliseDados() {
   const knownDuration = occupied.filter(item => Number(item.DuracaoMinutos) > 0);
   const bookedMinutes = knownDuration.reduce((sum, item) => sum + Number(item.DuracaoMinutos), 0);
   const hourly = Array.from({ length: 24 }, (_, hour) => ({ name: String(hour).padStart(2, "0") + ":00", count: occupied.filter(item => new Date(item.DataAgendamento).getHours() === hour).length })).filter(item => item.count > 0);
-  const metric = (label: string, value: string | number, icon = <FaChartLine />, detail?: ReactNode) => <div className={styles.dashboardMetric} key={label}><span className={styles.dashboardIcon}>{icon}</span><div><span>{label}</span><strong>{value}</strong>{detail}</div></div>;
+  const zeroMetricValues = new Set<string | number>([
+    0,
+    dashboardMoney(0),
+    "0 h",
+    new Intl.NumberFormat(pt?"pt-BR":"en-US",{maximumFractionDigits:0,style:"unit",unit:"day",unitDisplay:"long"}).format(0),
+  ]);
+  const zeroAsDash = activeTab === "finance" || activeTab === "customers" || activeTab === "occupancy";
+  const metric = (label: string, value: string | number, icon = <FaChartLine />, detail?: ReactNode) => <div className={styles.dashboardMetric} key={label}><span className={styles.dashboardIcon}>{icon}</span><div><span>{label}</span><strong>{zeroAsDash && zeroMetricValues.has(value) ? "—" : value}</strong>{detail}</div></div>;
   const ranking = (title: string, rows: { name: string; count: number; display?: string; onSelect?: () => void }[]) => <section className={styles.dashboardPanel}><h2><FaChartLine aria-hidden="true" />{title}</h2><div className={styles.popularList}>{rows.map((row, index) => {
     const content = <><span title={row.name}>{row.name}</span><div className={styles.popularTrack}><span style={{ width: (100 * row.count / Math.max(1, ...rows.map(r => r.count))) + "%" }} /></div><strong>{row.display ?? row.count}</strong></>;
     return row.onSelect ? <button type="button" key={index} className={styles.popularRow} style={{width:"100%",background:"transparent",borderTop:0,borderLeft:0,borderRight:0,color:"inherit",fontFamily:"inherit",textAlign:"left",padding:"0",cursor:"pointer",boxSizing:"border-box"}} aria-label={(pt ? "Ver agendamentos de " : "View appointments for ") + row.name} onClick={row.onSelect}>{content}</button> : <div className={styles.popularRow} key={index}>{content}</div>;
