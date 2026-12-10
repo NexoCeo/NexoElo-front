@@ -27,6 +27,12 @@ export async function consultarAssinatura() {
   return { ...data, Plano: normalizarPlanoAssinatura(data.Plano) };
 }
 
+// Recupera uma assinatura já paga diretamente na Stripe, sem criar cobrança.
+export async function sincronizarAssinatura(): Promise<AssinaturaAtual> {
+  const { data } = await api.post<AssinaturaAtual>("Assinatura/sincronizar");
+  return { ...data, Plano: normalizarPlanoAssinatura(data.Plano) };
+}
+
 export async function iniciarCheckout(usuarioId: number, plano: "ESSENCIAL" | "INTERMEDIARIO" | "PREMIUM") {
   const response = await api.post<{ Url: string }>("Assinatura/checkout", { UsuarioId: usuarioId, Plano: plano });
   if (!response.data.Url) throw new Error("O checkout nao retornou uma URL.");

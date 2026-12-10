@@ -5,7 +5,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { FaCheck, FaTimes } from "react-icons/fa";
 import { useUser } from "@/context/UserContext";
 import { useNotification } from "@/context/NotificationContext";
-import { consultarAssinatura, iniciarCheckout, alterarPlano, atualizarRecursosAtivos, listarRecursosPlano, abrirPortal, planos, type AssinaturaAtual, type RecursoPlano } from "@/services/assinatura-service";
+import { consultarAssinatura, sincronizarAssinatura, iniciarCheckout, alterarPlano, atualizarRecursosAtivos, listarRecursosPlano, abrirPortal, planos, type AssinaturaAtual, type RecursoPlano } from "@/services/assinatura-service";
 import styles from "./style.module.css";
 import Modal from "@/components/modal";
 import LoadingState from "@/components/loading-state";
@@ -41,7 +41,23 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
     let active = true;
     if (publicView && !usuario?.Id) { setLoading(false); return; }
     consultarAssinatura()
-      .then(data => { if (active) setAssinatura(data); })
+      .then(async data => {
+        if (!active) return;
+        if (!publicView && (data.Plano === "GRATIS" || data.Plano === "SEM_PLANO")) {
+          try {
+            const atual = await sincronizarAssinatura();
+            if (active) setAssinatura(atual);
+            return;
+          } catch {
+            if (active) showNotification({
+              type: "warning",
+              title: texto("Assinatura não sincronizada", "Subscription not synchronized"),
+              message: texto("Não foi possível consultar a Stripe. Se já pagou, não contrate novamente; atualize esta página.", "Unable to check Stripe. If you already paid, do not subscribe again; refresh this page.")
+            });
+          }
+        }
+        if (active) setAssinatura(data);
+      })
       .catch(() => { if (active) showNotification({ type: "error", title: t("subscription.title"), message: t("subscription.failedLoad") }); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -50,7 +66,7 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
   usePageRevalidation(async () => {
     if (publicView && !usuario?.Id) return;
     try { setAssinatura(await consultarAssinatura()); } catch { /* keep last known subscription */ }
-  }, { enabled: (Boolean(usuario?.Id) || !publicView) && !pending && !confirmacao && !editandoRecursos });
+  }, { enabled: (Boolean(usuario?.Id) || !publicView) && !loading && !pending && !confirmacao && !editandoRecursos });
 
   async function executar(chave: string, acao: () => Promise<void>) {
     setPending(chave);
