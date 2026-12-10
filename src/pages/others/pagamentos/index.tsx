@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNotification } from "@/context/NotificationContext";
-import { formatEmailDisplay } from "@/context/UserContext";
+import { formatEmailDisplay, formatPersonName } from "@/context/UserContext";
 import {
   conectarContaRecebedora, consultarMinhaConfiguracaoPagamento, consultarDocumentosAsaas,
   consultarDadosCadastraisAsaas, salvarDadosCadastraisAsaas,
@@ -145,7 +145,7 @@ export default function ConfiguracaoPagamentos() {
               ["Celular","Celular com DDD","tel"],["Cep","CEP","text"],["Rua","Logradouro","text"],
               ["Numero","Número","text"],["Bairro","Bairro","text"],["Complemento","Complemento","text"]
             ] as const).map(([campo,label,tipo])=><label key={campo}>{label}
-              <input type={tipo} value={cadastro[campo]} required={campo!=="Complemento"} onChange={e=>alterar(campo,e.target.value)} onBlur={campo==="Email"?e=>alterar(campo,formatEmailDisplay(e.target.value)):undefined}/>
+              <input type={tipo} value={cadastro[campo]} required={campo!=="Complemento"} onChange={e=>alterar(campo,e.target.value)} onBlur={campo==="Email"?e=>alterar(campo,formatEmailDisplay(e.target.value)):campo==="Nome"?e=>alterar(campo,formatPersonName(e.target.value)):undefined}/>
             </label>)}
             <small>Endereço sugerido por geocodificação reversa. Confira especialmente o número e o CEP. Dados de localização © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>.</small>
             {pj ? <label>Tipo de empresa<select required value={cadastro.TipoEmpresa} onChange={e=>alterar("TipoEmpresa",e.target.value)}>
