@@ -6,7 +6,7 @@ import { useTheme } from '@/context/ThemeContext';
 import styles from "../style.module.css";
 
 export default function ClienteFinalLogin() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { theme } = useTheme();
   const {
     login,
@@ -67,6 +67,8 @@ export default function ClienteFinalLogin() {
         <button className={styles.submit} type="submit" disabled={!isFormValid() || loading} style={{ backgroundColor: theme.colors.primary, color: theme.colors.onPrimary }}>
           {loading ? t("auth.signingIn") : t("auth.login")}
         </button>
+
+        <Link className={styles.link} to="/global/recuperarSenha">{lang === "pt" ? "Esqueci minha senha" : "Forgot my password"}</Link>
 
         <Link className={styles.link} to={registerPath}>
           {t("auth.customerAccount")}

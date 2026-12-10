@@ -1,3 +1,4 @@
+import type { DestinoRecuperacao } from "@/services/password-recovery-service";
 import { useState } from "react";
 import { useNavigate } from 'react-router-dom';
 import styles from "./style.module.css";
@@ -12,16 +13,16 @@ export default function ForgotPassword() {
   const navigate = useNavigate();
   const { showNotification } = useNotification();
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [email, setEmail] = useState("");
+  const [destino, setDestino] = useState<DestinoRecuperacao | null>(null);
   const [tokenTemporario, setTokenTemporario] = useState("");
 
-  const handleEmailSubmitted = (submittedEmail: string) => {
-    setEmail(submittedEmail);
+  const handleEmailSubmitted = (submitted: DestinoRecuperacao) => {
+    setDestino(submitted);
     setStep(2);
     showNotification({
       type: "success",
-      title: "Codigo enviado",
-      message: "Verifique seu e-mail para continuar a recuperacao.",
+      title: "Código solicitado",
+      message: submitted.canal === "WHATSAPP" ? "Se o telefone estiver cadastrado e confirmado, verifique seu WhatsApp." : "Se o e-mail estiver cadastrado, verifique sua caixa de entrada.",
     });
   };
 
@@ -47,7 +48,7 @@ export default function ForgotPassword() {
   const handleEmailSubmissionFailed = () => {
     showNotification({
       type: "error",
-      title: "E-mail nao enviado",
+      title: "Código não enviado",
       message: "Nao foi possivel enviar o codigo. Tente novamente.",
     });
   };
@@ -81,7 +82,7 @@ export default function ForgotPassword() {
       case 2:
         return (
           <ValidaCodigo
-            email={email}
+            destino={destino!} onBack={() => { setDestino(null); setStep(1); }}
             onSuccess={handleCodigoValidated}
             onFailure={handleCodigoValidationFailed}
           />

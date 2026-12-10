@@ -1,3 +1,4 @@
+import RecoveryPhoneVerification from "@/components/recovery-phone-verification";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { FaEnvelope, FaIdCard, FaPen, FaPhone, FaUser } from "react-icons/fa";
 import { getProfileImageUrl, getUploadedImageUrl } from "@/components/header/profile-image";
@@ -303,6 +304,7 @@ export default function Perfil() {
           {t("profile.edit")}
         </button>}
         />}
+        {usuario && <RecoveryPhoneVerification phone={usuario.Telefone} />}
       </div>
 
       {modalOpen && (
