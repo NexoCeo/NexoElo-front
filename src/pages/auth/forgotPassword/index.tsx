@@ -1,6 +1,6 @@
 import type { DestinoRecuperacao } from "@/services/password-recovery-service";
 import { useState } from "react";
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import styles from "./style.module.css";
 import { useTheme } from '@/context/ThemeContext';
 import SolicitaEmail from "./SolicitaEmail";
@@ -11,6 +11,7 @@ import { useNotification } from "@/context/NotificationContext";
 export default function ForgotPassword() {
   const { theme } = useTheme();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const { showNotification } = useNotification();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [destino, setDestino] = useState<DestinoRecuperacao | null>(null);
@@ -42,7 +43,7 @@ export default function ForgotPassword() {
       title: "Senha alterada",
       message: "Use a nova senha para entrar no sistema.",
     });
-    navigate('/global/login');
+    navigate(params.get('origem') === 'cliente' ? '/cliente-final/login' : '/global/login', { replace: true });
   };
 
   const handleEmailSubmissionFailed = () => {

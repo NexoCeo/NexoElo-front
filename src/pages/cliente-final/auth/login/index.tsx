@@ -68,7 +68,7 @@ export default function ClienteFinalLogin() {
           {loading ? t("auth.signingIn") : t("auth.login")}
         </button>
 
-        <Link className={styles.link} to="/global/recuperarSenha">{lang === "pt" ? "Esqueci minha senha" : "Forgot my password"}</Link>
+        <Link className={styles.link} to="/global/recuperarSenha?origem=cliente">{lang === "pt" ? "Esqueci minha senha" : "Forgot my password"}</Link>
 
         <Link className={styles.link} to={registerPath}>
           {t("auth.customerAccount")}
