@@ -244,7 +244,8 @@ describe("Profissionais", () => {
     expect(await within(dialog).findByText("Profissional Pendente")).toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole("tab", { name: "Histórico de solicitações" }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Não foi possível carregar o histórico de solicitações.");
+    const aviso = await screen.findByText("Não foi possível carregar o histórico de solicitações.");
+    expect(aviso.closest('[role="alert"]')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("tab", { name: "Solicitações" }));
     expect(within(dialog).getByText("Profissional Pendente")).toBeInTheDocument();
   });

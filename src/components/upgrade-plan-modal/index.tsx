@@ -7,14 +7,14 @@ import styles from "./style.module.css";
 type Props = {
   open: boolean;
   onClose: () => void;
-  plan?: "BASICO" | "INTERMEDIARIO";
+  plan?: "ESSENCIAL" | "INTERMEDIARIO";
   limit?: number;
   variant?: "LIMIT" | "TRIAL_EXPIRED";
   resource?: "SERVICO" | "PROFISSIONAL";
   onViewPlans: () => void;
 };
 
-export default function UpgradePlanModal({ open, onClose, plan = "BASICO", limit = 0, variant = "LIMIT", resource = "SERVICO", onViewPlans }: Props) {
+export default function UpgradePlanModal({ open, onClose, plan = "ESSENCIAL", limit = 0, variant = "LIMIT", resource = "SERVICO", onViewPlans }: Props) {
   const { lang } = useLanguage();
   const { theme } = useTheme();
   useEffect(() => {
@@ -30,8 +30,8 @@ export default function UpgradePlanModal({ open, onClose, plan = "BASICO", limit
   const isPt = lang === "pt";
   const isProfessional = resource === "PROFISSIONAL";
   const trialExpired = variant === "TRIAL_EXPIRED";
-  const nextPlan = plan === "BASICO" ? "INTERMEDIARIO" : "AVANCADO";
-  const nextPrice = nextPlan === "INTERMEDIARIO" ? "R$ 49,99" : "R$ 99,99";
+  const nextPlan = plan === "ESSENCIAL" ? "INTERMEDIARIO" : "PREMIUM";
+  const nextPrice = nextPlan === "INTERMEDIARIO" ? "R$ 149,90" : "R$ 249,90";
   return (
     <div className={styles.overlay} onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <section className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="upgrade-title"
@@ -42,7 +42,7 @@ export default function UpgradePlanModal({ open, onClose, plan = "BASICO", limit
         <div className={styles.closeRow}><button type="button" className={styles.close} aria-label={isPt ? "Fechar" : "Close"} onClick={onClose}><FaTimes /></button></div>
         <div className={styles.top}>
           <span className={styles.icon}><FaRocket aria-hidden="true" /></span>
-          <span className={styles.plan}>{trialExpired ? (isPt ? "30 dias concluídos" : "30 days completed") : <>{isPt ? "Plano" : "Plan"} {plan === "BASICO" ? (isPt ? "Básico" : "Basic") : nextPlan === "AVANCADO" ? (isPt ? "Intermediário" : "Intermediate") : plan}</>}</span>
+          <span className={styles.plan}>{trialExpired ? (isPt ? "30 dias concluídos" : "30 days completed") : <>{isPt ? "Plano" : "Plan"} {plan === "ESSENCIAL" ? (isPt ? "Essencial" : "Essential") : nextPlan === "PREMIUM" ? (isPt ? "Intermediário" : "Intermediate") : plan}</>}</span>
         </div>
                 {trialExpired ? (
           <>
@@ -56,11 +56,11 @@ export default function UpgradePlanModal({ open, onClose, plan = "BASICO", limit
         <p>{isPt ? `Você atingiu o limite de ${limit} ${isProfessional ? "profissionais" : "serviços"} do seu plano atual.` : `You reached your current plan's limit of ${limit} ${isProfessional ? "professionals" : "services"}.`}</p>
         <p>{nextPlan === "INTERMEDIARIO"
           ? (isPt ? `Com o plano Intermediário, você pode cadastrar até ${isProfessional ? 4 : 8} ${isProfessional ? "profissionais" : "serviços"} e continuar expandindo seu negócio.` : `With the Intermediate plan, you can register up to ${isProfessional ? 4 : 8} ${isProfessional ? "professionals" : "services"} and keep growing your business.`)
-          : (isPt ? `Com o plano Avançado, você pode cadastrar ${isProfessional ? "profissionais" : "serviços"} ilimitados e continuar expandindo seu negócio.` : `With the Advanced plan, you can register unlimited ${isProfessional ? "professionals" : "services"} and keep growing your business.`)}</p>
+          : (isPt ? `Com o plano Premium, você pode cadastrar ${isProfessional ? "profissionais" : "serviços"} ilimitados e continuar expandindo seu negócio.` : `With the Premium plan, you can register unlimited ${isProfessional ? "professionals" : "services"} and keep growing your business.`)}</p>
         <div className={styles.price}><strong>{nextPrice}</strong><span>{isPt ? "/mês" : "/month"}</span></div>
         <p className={styles.benefit}>{nextPlan === "INTERMEDIARIO"
           ? (isPt ? `Mais ${isProfessional ? 2 : 4} ${isProfessional ? "profissionais" : "serviços"} disponíveis no plano Intermediário.` : `${isProfessional ? 2 : 4} additional ${isProfessional ? "professionals" : "services"} with the Intermediate plan.`)
-          : (isPt ? `${isProfessional ? "Profissionais" : "Serviços"} ilimitados disponíveis no plano Avançado.` : `Unlimited ${isProfessional ? "professionals" : "services"} with the Advanced plan.`)}</p>
+          : (isPt ? `${isProfessional ? "Profissionais" : "Serviços"} ilimitados disponíveis no plano Premium.` : `Unlimited ${isProfessional ? "professionals" : "services"} with the Premium plan.`)}</p>
           </>
         )}
         <button className={styles.cta} type="button" onClick={onViewPlans}>

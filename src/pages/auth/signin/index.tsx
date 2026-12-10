@@ -1,3 +1,4 @@
+import { planoPagoDaUrl } from "@/services/plano-assinatura";
 import { useLanguage } from "@/context/LanguageContext";
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -12,8 +13,8 @@ import logo from '@/assets/logo.png';
 export default function Login() {
   const { t } = useLanguage();
   const location = useLocation();
-  const plan = new URLSearchParams(location.search).get("plano");
-  const selectedPlan = plan && ["BASICO","INTERMEDIARIO","AVANCADO"].includes(plan) ? plan : null;
+  const plan = planoPagoDaUrl(new URLSearchParams(location.search).get("plano"));
+  const selectedPlan = plan && ["ESSENCIAL","INTERMEDIARIO","PREMIUM"].includes(plan) ? plan : null;
   const { theme } = useTheme();
   const {
     email,
@@ -54,7 +55,7 @@ export default function Login() {
           />
         </div>    
 
-        {selectedPlan && <p style={{textAlign:"center",fontSize:13,color:theme.colors.text}}>Entre para contratar o plano {selectedPlan === "BASICO" ? "Básico" : selectedPlan === "INTERMEDIARIO" ? "Intermediário" : "Avançado"}.</p>}
+        {selectedPlan && <p style={{textAlign:"center",fontSize:13,color:theme.colors.text}}>Entre para contratar o plano {selectedPlan === "ESSENCIAL" ? "Essencial" : selectedPlan === "INTERMEDIARIO" ? "Intermediário" : "Premium"}.</p>}
         <form onSubmit={handleLogin} className={styles.form}>
           <div className={styles.inputWrapper}>
             <div className={styles.inputGroup} style={{ backgroundColor: theme.colors.background }}>

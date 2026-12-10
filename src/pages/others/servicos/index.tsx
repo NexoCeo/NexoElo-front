@@ -56,7 +56,7 @@ export default function Servicos() {
   const [formError, setFormError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [durationFilter, setDurationFilter] = useState<"TODOS" | "ATE30" | "ATE60" | "ACIMA60">("TODOS");
-  const [upgradePlan, setUpgradePlan] = useState<{ plan: "BASICO" | "INTERMEDIARIO"; limit: number } | null>(null);
+  const [upgradePlan, setUpgradePlan] = useState<{ plan: "ESSENCIAL" | "INTERMEDIARIO"; limit: number } | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const ownerId = usuario?.Id ?? 0;
@@ -230,7 +230,7 @@ export default function Servicos() {
   async function openCreateModal() {
     try {
       const assinatura = await consultarAssinatura();
-      if (assinatura.AcessoAtivo && assinatura.Plano !== "AVANCADO" && assinatura.Plano !== "GRATIS" && assinatura.Plano !== "SEM_PLANO" && Number.isFinite(assinatura.LimiteServicos) && assinatura.ServicosCadastrados >= assinatura.LimiteServicos) {
+      if (assinatura.AcessoAtivo && assinatura.Plano !== "PREMIUM" && assinatura.Plano !== "GRATIS" && assinatura.Plano !== "SEM_PLANO" && Number.isFinite(assinatura.LimiteServicos) && assinatura.ServicosCadastrados >= assinatura.LimiteServicos) {
         setUpgradePlan({ plan: assinatura.Plano, limit: assinatura.LimiteServicos });
         return;
       }
@@ -338,7 +338,7 @@ export default function Servicos() {
       if (!editingServico && isAxiosError(error) && (error.response?.status === 403 || error.response?.status === 409 || error.response?.status === 400)) {
         try {
           const assinatura: AssinaturaAtual = await consultarAssinatura();
-          if (assinatura.AcessoAtivo && (assinatura.Plano === "BASICO" || assinatura.Plano === "INTERMEDIARIO") && assinatura.ServicosCadastrados >= assinatura.LimiteServicos) {
+          if (assinatura.AcessoAtivo && (assinatura.Plano === "ESSENCIAL" || assinatura.Plano === "INTERMEDIARIO") && assinatura.ServicosCadastrados >= assinatura.LimiteServicos) {
             setModalOpen(false);
             setUpgradePlan({ plan: assinatura.Plano, limit: assinatura.LimiteServicos });
             return;

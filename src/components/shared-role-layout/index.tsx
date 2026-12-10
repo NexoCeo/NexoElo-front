@@ -38,8 +38,8 @@ function MobileNavigation() {
       if (!active) return;
       setAccess({
         reports: assinatura.AcessoAtivo && (assinatura.Plano === "GRATIS" || assinatura.RelatoriosLiberados),
-        analytics: assinatura.AcessoAtivo && (assinatura.Plano === "GRATIS" || assinatura.Plano === "AVANCADO"),
-        whatsapp: assinatura.AcessoAtivo && assinatura.Plano === "AVANCADO",
+        analytics: assinatura.AcessoAtivo && (assinatura.Plano === "GRATIS" || assinatura.Plano === "PREMIUM"),
+        whatsapp: assinatura.AcessoAtivo && assinatura.Plano === "PREMIUM",
       });
     }).catch(() => { if (active) setAccess({ reports: false, analytics: false, whatsapp: false }); });
     return () => { active = false; };

@@ -42,8 +42,8 @@ export default function Sidebar({ isMenuOpen, closeMenu }: SidebarProps) {
     consultarAssinatura().then(acesso => {
       if (active) {
         setRelatoriosLiberados(acesso.AcessoAtivo && (acesso.Plano === "GRATIS" || acesso.RelatoriosLiberados));
-        setAnaliseLiberada(acesso.AcessoAtivo && (acesso.Plano === "GRATIS" || acesso.Plano === "AVANCADO"));
-        setWhatsAppLiberado(acesso.AcessoAtivo && acesso.Plano === "AVANCADO");
+        setAnaliseLiberada(acesso.AcessoAtivo && (acesso.Plano === "GRATIS" || acesso.Plano === "PREMIUM"));
+        setWhatsAppLiberado(acesso.AcessoAtivo && acesso.Plano === "PREMIUM");
       }
     }).catch(() => { if (active) { setRelatoriosLiberados(false); setAnaliseLiberada(false); setWhatsAppLiberado(false); } });
     return () => { active = false; };

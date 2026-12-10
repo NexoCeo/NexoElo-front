@@ -147,7 +147,7 @@ export default function Profissionais() {
   const [updatingProfessionalStatus, setUpdatingProfessionalStatus] = useState(false);
   const [menuPosition, setMenuPosition] = useState({ top: 0, right: 0 });
   const [editingProfessional, setEditingProfessional] = useState<Profissional | null>(null);
-  const [upgradePlan, setUpgradePlan] = useState<{ plan: "BASICO" | "INTERMEDIARIO"; limit: number } | null>(null);
+  const [upgradePlan, setUpgradePlan] = useState<{ plan: "ESSENCIAL" | "INTERMEDIARIO"; limit: number } | null>(null);
   const [, setError] = useState("");
   const [formError, setFormError] = useState("");
   const [whatsAppShare, setWhatsAppShare] = useState<WhatsAppShare | null>(null);
@@ -440,7 +440,7 @@ export default function Profissionais() {
     try {
       const assinatura = await consultarAssinatura();
       if (assinatura.AcessoAtivo &&
-          (assinatura.Plano === "BASICO" || assinatura.Plano === "INTERMEDIARIO") &&
+          (assinatura.Plano === "ESSENCIAL" || assinatura.Plano === "INTERMEDIARIO") &&
           assinatura.ProfissionaisVinculados >= assinatura.LimiteProfissionais) {
         setUpgradePlan({ plan: assinatura.Plano, limit: assinatura.LimiteProfissionais });
         return;
@@ -735,7 +735,7 @@ export default function Profissionais() {
           try {
             const assinatura = await consultarAssinatura();
             if (assinatura.AcessoAtivo &&
-                (assinatura.Plano === "BASICO" || assinatura.Plano === "INTERMEDIARIO") &&
+                (assinatura.Plano === "ESSENCIAL" || assinatura.Plano === "INTERMEDIARIO") &&
                 assinatura.ProfissionaisVinculados >= assinatura.LimiteProfissionais) {
               closeModal();
               setUpgradePlan({ plan: assinatura.Plano, limit: assinatura.LimiteProfissionais });

@@ -1,3 +1,4 @@
+import { planoPagoDaUrl } from "@/services/plano-assinatura";
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { isAxiosError } from "axios";
@@ -58,8 +59,8 @@ function getApiErrorMessage(data?: ValidationErrorResponse) {
 export function useRegisterForm() {
   const navigate = useNavigate();
   const location = useLocation();
-  const selectedPlan = new URLSearchParams(location.search).get("plano");
-  const planQuery = selectedPlan && ["BASICO","INTERMEDIARIO","AVANCADO"].includes(selectedPlan) ? "?plano=" + selectedPlan : "";
+  const selectedPlan = planoPagoDaUrl(new URLSearchParams(location.search).get("plano"));
+  const planQuery = selectedPlan && ["ESSENCIAL","INTERMEDIARIO","PREMIUM"].includes(selectedPlan) ? "?plano=" + selectedPlan : "";
   const { showNotification } = useNotification();
   const { setUsuario } = useUser();
   const localizacao = useCadastroLocalizacao();
@@ -309,7 +310,7 @@ export function useRegisterForm() {
           const session = await Login(email.trim(), senha);
           setUsuario(session.usuario);
           if (session.usuario.Id > 0) {
-            await iniciarCheckout(session.usuario.Id, selectedPlan as "BASICO" | "INTERMEDIARIO" | "AVANCADO");
+            await iniciarCheckout(session.usuario.Id, selectedPlan as "ESSENCIAL" | "INTERMEDIARIO" | "PREMIUM");
             return;
           }
           throw new Error("Não foi possível identificar a conta cadastrada.");
