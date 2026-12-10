@@ -1,9 +1,0 @@
-.card{padding:18px;margin-top:16px;border:1px solid var(--theme-text-muted);border-radius:12px;width:100%;box-sizing:border-box}
-.card h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:15px}
-.card p{font-size:12px;line-height:1.5;margin:8px 0}
-.form{display:grid;gap:10px}.form label{display:grid;gap:5px;font-size:13px}
-.form input{background:transparent;color:inherit;border:1px solid var(--theme-text-muted);border-radius:8px;padding:10px;min-width:0}
-.actions{display:flex;gap:8px;flex-wrap:wrap}
-.button,.cancel{padding:10px 14px;border-radius:8px;cursor:pointer;font-weight:600;border:0;font-size:12px}
-.button{background:var(--theme-primary);color:var(--theme-on-primary)}.button:disabled,.cancel:disabled{opacity:.5;cursor:not-allowed}
-.cancel{background:transparent;color:inherit;border:1px solid var(--theme-text-muted)}

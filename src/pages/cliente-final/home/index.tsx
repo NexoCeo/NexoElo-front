@@ -1,4 +1,3 @@
-import RecoveryPhoneVerification from "@/components/recovery-phone-verification";
 import LoadingState from "@/components/loading-state";
 import Modal from "@/components/modal";
 import logoNexoElo from "@/assets/logo.png";
@@ -1004,7 +1003,6 @@ export default function ClienteFinalHome() {
               }
             />
 
-            {cliente && <RecoveryPhoneVerification phone={cliente.Telefone} />}
 
             <div className={styles.profileSettings} aria-label={lang === "pt" ? "Opções da conta" : "Account options"}>
               <button

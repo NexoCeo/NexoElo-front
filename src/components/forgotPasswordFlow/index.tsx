@@ -1,4 +1,3 @@
-import type { DestinoRecuperacao } from "@/services/password-recovery-service";
 import { useLanguage } from "@/context/LanguageContext";
 import { useState } from "react";
 import Step1SolicitarEmail from '@/pages/auth/forgotPassword/SolicitaEmail'; 
@@ -11,11 +10,11 @@ export default function ForgotPasswordFlow() {
   const { t } = useLanguage();
   const { showNotification } = useNotification();
   const [step, setStep] = useState(1);
-  const [destino, setDestino] = useState<DestinoRecuperacao | null>(null);
+  const [email, setEmail] = useState("");
   const [tokenTemporario, setTokenTemporario] = useState('');
 
-  const handleEmailSubmitted = (submitted: DestinoRecuperacao) => {
-    setDestino(submitted);
+  const handleEmailSubmitted = (submitted: string) => {
+    setEmail(submitted);
     setStep(2);
   };
 
@@ -56,7 +55,7 @@ export default function ForgotPasswordFlow() {
       case 1:
         return <Step1SolicitarEmail onSuccess={handleEmailSubmitted} onFailure={handleStepFailed} />;
       case 2:
-        return <Step2Codigo destino={destino!} onBack={() => { setDestino(null); setStep(1); }} onSuccess={handleCodigoValidated} onFailure={handleStepFailed} />;
+        return <Step2Codigo email={email} onBack={() => { setEmail(""); setStep(1); }} onSuccess={handleCodigoValidated} onFailure={handleStepFailed} />;
       case 3:
         return (
           <StepAlterarSenha
