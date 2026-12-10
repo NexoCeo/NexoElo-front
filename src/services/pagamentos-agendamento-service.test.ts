@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { calcularTotalOnline, type ConfiguracaoPagamento } from "./pagamentos-agendamento-service";
+import { describe, expect, it, vi } from "vitest";
+import api from "./api";
+import { calcularTotalOnline, consultarDadosCadastraisAsaas, salvarDadosCadastraisAsaas, type CadastroAsaas, type ConfiguracaoPagamento } from "./pagamentos-agendamento-service";
 
 const config: ConfiguracaoPagamento = {
   Modalidade: "AMBOS", OnlineDisponivel: true, ContaConectada: true,
@@ -16,5 +17,24 @@ describe("tarifas do Asaas", () => {
   it("não aceita valor inválido ou percentual impossível", () => {
     expect(calcularTotalOnline(0,config,"PIX")).toBeNull();
     expect(calcularTotalOnline(50,{...config,TarifaCartaoBps:10000})).toBeNull();
+  });
+});
+
+vi.mock("./api", () => ({ default: { get: vi.fn(), put: vi.fn() } }));
+
+describe("dados cadastrais do Asaas", () => {
+  const cadastro: CadastroAsaas = { Nome:"Titular Teste", Email:"titular@example.com", CpfCnpj:"",
+    Nascimento:"", TipoEmpresa:"", Celular:"", RendaMensal:0, Rua:"", Numero:"",
+    Bairro:"", Cep:"", Complemento:"" };
+  it("consulta somente os dados do usuário autenticado sem depender da sessão local", async () => {
+    vi.mocked(api.get).mockResolvedValue({data:cadastro});
+    expect(await consultarDadosCadastraisAsaas()).toEqual(cadastro);
+    expect(api.get).toHaveBeenCalledWith("/pagamentos-agendamento/dados-cadastrais");
+  });
+  it("salva os complementos no banco sem criar subconta", async () => {
+    vi.mocked(api.put).mockResolvedValue({data:undefined});
+    const atualizado = {...cadastro,Rua:"Rua de teste",Numero:"10"};
+    await salvarDadosCadastraisAsaas(atualizado);
+    expect(api.put).toHaveBeenCalledWith("/pagamentos-agendamento/dados-cadastrais",atualizado);
   });
 });

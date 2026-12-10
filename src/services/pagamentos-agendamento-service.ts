@@ -44,6 +44,13 @@ export async function consultarMinhaConfiguracaoPagamento() {
 export async function salvarModalidadePagamento(modalidade: ModalidadePagamento) {
   await api.put("/pagamentos-agendamento/minha-configuracao", { Modalidade: modalidade });
 }
+export async function consultarDadosCadastraisAsaas(): Promise<CadastroAsaas> {
+  const { data } = await api.get<CadastroAsaas>("/pagamentos-agendamento/dados-cadastrais");
+  return data;
+}
+export async function salvarDadosCadastraisAsaas(cadastro: CadastroAsaas) {
+  await api.put("/pagamentos-agendamento/dados-cadastrais", cadastro);
+}
 export async function conectarContaRecebedora(cadastro: CadastroAsaas) {
   await api.post("/pagamentos-agendamento/conectar-asaas", cadastro);
 }

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { useUser } from "@/context/UserContext";
 import { useNotification } from "@/context/NotificationContext";
 import {
   conectarContaRecebedora, consultarMinhaConfiguracaoPagamento, consultarDocumentosAsaas,
+  consultarDadosCadastraisAsaas, salvarDadosCadastraisAsaas,
   salvarModalidadePagamento, listarPagamentosPresenciaisPendentes, confirmarRecebimentoPresencial,
   type PagamentoPresencialPendente, type ConfiguracaoPagamento,
   type ModalidadePagamento, type CadastroAsaas, type DocumentoAsaas
@@ -17,7 +17,6 @@ const MODALIDADES: { value: ModalidadePagamento; title: string; description: str
 
 export default function ConfiguracaoPagamentos() {
   const { showNotification } = useNotification();
-  const { usuario } = useUser();
   const [config, setConfig] = useState<ConfiguracaoPagamento | null>(null);
   const [modo, setModo] = useState<ModalidadePagamento>("PRESENCIAL");
   const [loading, setLoading] = useState(true);
@@ -25,12 +24,11 @@ export default function ConfiguracaoPagamentos() {
   const [criando, setCriando] = useState(false);
   const [documentos, setDocumentos] = useState<DocumentoAsaas[] | null>(null);
   const [consultando, setConsultando] = useState(false);
-  const [cadastro, setCadastro] = useState<CadastroAsaas>({
-    Nome:usuario?.Nome??"",Email:usuario?.Email??"",CpfCnpj:usuario?.Cnpj??"",Nascimento:"",TipoEmpresa:"MEI",Celular:usuario?.Telefone??"",RendaMensal:0,
-    Rua:"",Numero:"",Bairro:"",Cep:"",Complemento:""
-  });
-  const pj = cadastro.CpfCnpj.replace(/\D/g,"").length > 11;
-  const alterar = (campo: keyof CadastroAsaas, valor: string | number) => setCadastro(prev => ({...prev,[campo]:valor}));
+  const [cadastro, setCadastro] = useState<CadastroAsaas | null>(null);
+  const [salvandoCadastro,setSalvandoCadastro] = useState(false);
+  const [carregandoCadastro,setCarregandoCadastro] = useState(false);
+  const pj = (cadastro?.CpfCnpj ?? "").replace(/\D/g,"").length > 11;
+  const alterar = (campo: keyof CadastroAsaas, valor: string | number) => setCadastro(prev => prev ? {...prev,[campo]:valor} : prev);
   const mensagemErro = (error: unknown) => (error as {response?:{data?:{erro?:string}}})?.response?.data?.erro || "Não foi possível concluir a operação. Consulte o suporte.";
   async function atualizarConta() {
     const data = await consultarMinhaConfiguracaoPagamento();
@@ -59,10 +57,14 @@ export default function ConfiguracaoPagamentos() {
 
   useEffect(() => {
     let active = true;
-    void consultarMinhaConfiguracaoPagamento().then(data => {
+    void consultarMinhaConfiguracaoPagamento().then(async data => {
       if (!active) return;
       setConfig(data);
       setModo(data.Modalidade);
+      if (!data.ContaAsaas) {
+        const dados = await consultarDadosCadastraisAsaas();
+        if (active) setCadastro(dados);
+      }
     }).catch(() => {
       if (active) showNotification({type:"error",title:"Configuração indisponível",message:"Não foi possível carregar as formas de pagamento."});
     }).finally(() => { if (active) setLoading(false); });
@@ -80,8 +82,27 @@ export default function ConfiguracaoPagamentos() {
     } finally { setSaving(false); }
   }
 
+  async function recarregarCadastro() {
+    setCarregandoCadastro(true);
+    try { setCadastro(await consultarDadosCadastraisAsaas()); }
+    catch(error) { showNotification({type:"error",title:"Dados cadastrais",message:mensagemErro(error)}); }
+    finally { setCarregandoCadastro(false); }
+  }
+
+  async function salvarCadastro() {
+    if (!cadastro) return;
+    setSalvandoCadastro(true);
+    try {
+      await salvarDadosCadastraisAsaas(cadastro);
+      showNotification({type:"success",title:"Dados salvos",message:"Seus dados cadastrais foram salvos e estarão disponíveis no próximo acesso."});
+    } catch(error) {
+      showNotification({type:"error",title:"Não foi possível salvar os dados",message:mensagemErro(error)});
+    } finally {setSalvandoCadastro(false);}
+  }
+
   async function conectar(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!cadastro || salvandoCadastro) return;
     setCriando(true);
     try {
       await conectarContaRecebedora(cadastro);
@@ -112,8 +133,12 @@ export default function ConfiguracaoPagamentos() {
           <p>O dinheiro dos atendimentos online será direcionado à sua conta de recebimento, não à conta usada na assinatura do NexoElo.</p>
           <p className={styles.state}>{config?.ContaConectada ? "Conta recebedora aprovada pelo Asaas" :
             config?.ContaAsaas ? "Conta cadastrada, aguardando aprovação" : "Nenhuma conta recebedora cadastrada"}</p>
-          {!config?.ContaAsaas && config && <form className={styles.cadastroAsaas} onSubmit={conectar}>
-            <p>Confira os dados preenchidos a partir do seu perfil e complete os dados do titular. O nome deve ser o nome civil ou a razão social registrados. O Asaas pode solicitar documentação e selfie.</p>
+          {config && !config.ContaAsaas && !cadastro && <div className={styles.cadastroAsaas}>
+            <p>Não foi possível carregar seus dados cadastrais do banco.</p>
+            <button type="button" className={styles.secondary} disabled={carregandoCadastro} onClick={()=>void recarregarCadastro()}>{carregandoCadastro?"Carregando...":"Tentar novamente"}</button>
+          </div>}
+          {!config?.ContaAsaas && config && cadastro && <form className={styles.cadastroAsaas} onSubmit={conectar}>
+            <p>Os dados foram carregados do seu cadastro no NexoElo. Confira o nome civil ou razão social e complete somente os dados que ainda não estão cadastrados. Você pode salvá-los sem criar a conta Asaas.</p>
             {([
               ["Nome","Nome completo ou razão social","text"],["Email","E-mail","email"],["CpfCnpj","CPF ou CNPJ","text"],
               ["Celular","Celular com DDD","tel"],["Cep","CEP","text"],["Rua","Logradouro","text"],
@@ -121,15 +146,16 @@ export default function ConfiguracaoPagamentos() {
             ] as const).map(([campo,label,tipo])=><label key={campo}>{label}
               <input type={tipo} value={cadastro[campo]} required={campo!=="Complemento"} onChange={e=>alterar(campo,e.target.value)}/>
             </label>)}
-            {pj ? <label>Tipo de empresa<select value={cadastro.TipoEmpresa} onChange={e=>alterar("TipoEmpresa",e.target.value)}>
-              <option value="MEI">MEI</option><option value="LIMITED">Sociedade limitada</option>
+            {pj ? <label>Tipo de empresa<select required value={cadastro.TipoEmpresa} onChange={e=>alterar("TipoEmpresa",e.target.value)}>
+              <option value="">Selecione o tipo de empresa</option><option value="MEI">MEI</option><option value="LIMITED">Sociedade limitada</option>
               <option value="INDIVIDUAL">Empresário individual</option><option value="ASSOCIATION">Associação</option>
             </select></label> : <label>Data de nascimento<input type="date" required value={cadastro.Nascimento} onChange={e=>alterar("Nascimento",e.target.value)}/></label>}
             <label>{pj?"Faturamento mensal (R$)":"Renda mensal (R$)"}
               <input type="number" min="0.01" step="0.01" required value={cadastro.RendaMensal||""} onChange={e=>alterar("RendaMensal",Number(e.target.value))}/>
             </label>
             <p>Os dados serão enviados ao Asaas para abertura da conta de recebimento. <a href="https://www.asaas.com/termos-de-uso" target="_blank" rel="noreferrer">Consulte os termos do Asaas.</a></p>
-            <button className={styles.primary} type="submit" disabled={criando}>{criando?"Criando conta...":"Criar conta recebedora Asaas"}</button>
+            <button className={styles.secondary} type="button" disabled={criando||salvandoCadastro} onClick={()=>void salvarCadastro()}>{salvandoCadastro?"Salvando...":"Salvar dados cadastrais"}</button>
+            <button className={styles.primary} type="submit" disabled={criando||salvandoCadastro}>{criando?"Criando conta...":"Criar conta recebedora Asaas"}</button>
           </form>}
           {config?.ContaAsaas && <button type="button" disabled={consultando} onClick={()=>void consultarSituacao()} className={styles.secondary}>
             {consultando?"Consultando...":"Atualizar situação cadastral"}
