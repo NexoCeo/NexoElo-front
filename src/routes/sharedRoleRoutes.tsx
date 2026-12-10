@@ -34,6 +34,7 @@ type SharedRoleRoutesProps = {
   canManageFuncionamento?: boolean;
   canManageServices?: boolean;
   canViewReports?: boolean;
+  canManagePayments?: boolean;
 
   requireApprovedProfessional?: boolean;
 };
@@ -44,6 +45,7 @@ export default function SharedRoleRoutes({
   canManageFuncionamento = true,
   canManageServices = true,
   canViewReports = true,
+  canManagePayments = false,
 
   requireApprovedProfessional = false,
 }: SharedRoleRoutesProps) {
@@ -174,7 +176,7 @@ export default function SharedRoleRoutes({
         element={<ProtectedRoute><MinhaAssinatura /></ProtectedRoute>}
       />
 
-      {!requireApprovedProfessional && <Route path="pagamentos" element={<ProtectedRoute><ConfiguracaoPagamentos /></ProtectedRoute>} />}
+      {canManagePayments && <Route path="pagamentos" element={<ProtectedRoute allowedRoles={["EMPRESA", "AUTONOMO"]}><ConfiguracaoPagamentos /></ProtectedRoute>} />}
 
       <Route
         path="perfil"

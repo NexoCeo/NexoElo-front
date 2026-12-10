@@ -1,5 +1,5 @@
 import SharedRoleRoutes from "./sharedRoleRoutes";
 
 export default function AutonomoRoutes() {
-  return <SharedRoleRoutes />;
+  return <SharedRoleRoutes canManagePayments />;
 }

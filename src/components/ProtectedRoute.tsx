@@ -1,13 +1,14 @@
 import { Navigate, useLocation } from "react-router-dom";
-import { getRoleDashboardPath, normalizeRole } from "@/routes/role-paths";
+import { getRoleDashboardPath, normalizeRole, type AppRole } from "@/routes/role-paths";
 import { getStoredUser } from "@/services/auth-token";
 
 interface Props {
   children: React.ReactNode;
   redirectTo?: string;
+  allowedRoles?: readonly AppRole[];
 }
 
-export default function ProtectedRoute({ children, redirectTo = "/global/login" }: Props) {
+export default function ProtectedRoute({ children, redirectTo = "/global/login", allowedRoles }: Props) {
   const location = useLocation();
   const usuario = getStoredUser<{ Papel?: string; TipoUsuario?: string }>();
 
@@ -23,7 +24,7 @@ export default function ProtectedRoute({ children, redirectTo = "/global/login" 
       return <Navigate to={redirectTo} replace />;
     }
 
-    if (routeRole && userRole !== routeRole) {
+    if ((allowedRoles && !allowedRoles.includes(userRole)) || (routeRole && userRole !== routeRole)) {
       return <Navigate to={getRoleDashboardPath(userRole)} replace />;
     }
   } catch {

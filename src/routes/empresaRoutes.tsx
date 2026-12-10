@@ -1,5 +1,5 @@
 import SharedRoleRoutes from "./sharedRoleRoutes";
 
 export default function EmpresaRoutes() {
-  return <SharedRoleRoutes canManageProfessionals />;
+  return <SharedRoleRoutes canManageProfessionals canManagePayments />;
 }
