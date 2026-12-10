@@ -1,3 +1,5 @@
+import { isAxiosError } from "axios";
+import { parseWhatsAppSignupEvent, signupExtras, type WhatsAppSignupAssets } from "@/services/whatsapp-signup";
 import { useNotification } from "@/context/NotificationContext";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useTheme } from "@/context/ThemeContext";
@@ -12,7 +14,7 @@ declare global { interface Window { FB?: { init: (options: Record<string, unknow
 
 const defaults: WhatsAppPreferencias = { confirmacoes: true, lembretes: true, promocoes: false, horasAntecedencia: 24, limiteMensalReais: 50 };
 const reais = (value: number, lang: "pt" | "en") => new Intl.NumberFormat(lang === "en" ? "en-US" : "pt-BR", { style: "currency", currency: "BRL" }).format(value);
-async function carregarFacebookSdk(appId: string, language: "pt" | "en"): Promise<void> {
+async function carregarFacebookSdk(appId: string, language: "pt" | "en", graphVersion: string): Promise<void> {
   if (!document.getElementById("facebook-jssdk")) {
     const script = document.createElement("script");
     script.id = "facebook-jssdk";
@@ -25,7 +27,7 @@ async function carregarFacebookSdk(appId: string, language: "pt" | "en"): Promis
     if (Date.now() - start > 12000) throw new Error(language === "en" ? "Unable to load the secure Meta connection." : "Não foi possível carregar a conexão segura da Meta.");
     await new Promise(resolve => setTimeout(resolve, 100));
   }
-  window.FB.init({ appId, cookie: true, xfbml: false, version: "v23.0" });
+  window.FB.init({ appId, cookie: true, xfbml: false, version: graphVersion });
 }
 export default function WhatsAppBusiness() {
   const { theme } = useTheme();
@@ -58,30 +60,48 @@ export default function WhatsAppBusiness() {
     try {
       const config = await obterConfiguracaoCadastro();
       if (!config.appId || !config.configurationId) throw new Error(t("wh.missingConfig"));
-      await carregarFacebookSdk(config.appId, lang);
-      // Meta Embedded Signup: o popup é propriedade da Meta, não um formulário de cartão do NexoElo.
-      let wabaId = ""; let phoneNumberId = "";
+      await carregarFacebookSdk(config.appId, lang, config.graphVersion || "v23.0");
+      // O evento da sessao e o callback OAuth podem chegar em qualquer ordem.
+      let resolveAssets!: (assets: WhatsAppSignupAssets) => void;
+      let rejectAssets!: (error: Error) => void;
+      const assetsPromise = new Promise<WhatsAppSignupAssets>((resolve, reject) => {
+        resolveAssets = resolve; rejectAssets = reject;
+      });
+      // Trata rejeicao antecipada enquanto o popup aguarda o callback OAuth.
+      void assetsPromise.catch(() => {});
       const handleMessage = (event: MessageEvent) => {
-        if (event.origin !== "https://www.facebook.com" && event.origin !== "https://web.facebook.com") return;
-        try {
-          const data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
-          if (data?.type !== "WA_EMBEDDED_SIGNUP" || data?.event !== "FINISH") return;
-          wabaId = String(data.data?.waba_id || "");
-          phoneNumberId = String(data.data?.phone_number_id || "");
-        } catch { /* Mensagens de outros SDKs são ignoradas. */ }
+        const parsed = parseWhatsAppSignupEvent(event.origin, event.data);
+        if (!parsed) return;
+        if (parsed.kind === "finish") resolveAssets(parsed.assets);
+        else rejectAssets(new Error(parsed.kind === "missing" ? t("wh.missingIds") :
+          parsed.kind === "cancel" ? t("wh.authCancelled") : t("wh.connectFailed")));
       };
       window.addEventListener("message", handleMessage);
+      let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
-        const authCode = await new Promise<string>((resolve, reject) => {
-          window.FB!.login(response => response.authResponse?.code ? resolve(response.authResponse.code) : reject(new Error(t("wh.authCancelled"))),
-            { config_id: config.configurationId, response_type: "code", override_default_response_type: true, extras: { setup: {} } });
+        const authPromise = new Promise<string>((resolve, reject) => {
+          window.FB!.login(response => {
+            if (!response.authResponse?.code) { reject(new Error(t("wh.authCancelled"))); return; }
+            resolve(response.authResponse.code);
+            // Espera breve pelo postMessage sem desperdiçar a validade do codigo.
+            timeout = setTimeout(() => rejectAssets(new Error(t("wh.missingIds"))), 8000);
+          }, { config_id: config.configurationId, response_type: "code", override_default_response_type: true, extras: signupExtras });
         });
-        if (!wabaId || !phoneNumberId) throw new Error(t("wh.missingIds"));
-        await concluirCadastro(authCode, wabaId, phoneNumberId);
-        showNotification({type:"success",title:"WhatsApp Business",message:t("wh.connectionRequested")});
+        const [authCode, assets] = await Promise.all([authPromise, assetsPromise]);
+        const result = await concluirCadastro(authCode, assets);
+        showNotification({type:"success",title:"WhatsApp Business",message:result?.sincronizacaoPendente
+          ? (lang === "pt" ? "Número autorizado. Sincronização da coexistência ainda pendente." : "Number authorized. Coexistence sync is still pending.")
+          : t("wh.connectionRequested")});
         await refresh();
-      } finally { window.removeEventListener("message", handleMessage); }
-    } catch (error) { showNotification({type:"error",title:"WhatsApp Business",message:error instanceof Error ? error.message : t("wh.connectFailed")}); }
+      } finally {
+        if (timeout !== undefined) clearTimeout(timeout);
+        window.removeEventListener("message", handleMessage);
+      }
+    } catch (error) {
+      const serverError = isAxiosError(error) ? error.response?.data?.erro : null;
+      showNotification({type:"error",title:"WhatsApp Business",message:typeof serverError === "string" ? serverError :
+        error instanceof Error ? error.message : t("wh.connectFailed")});
+    }
     finally { setBusy(false); }
   }
   async function save() {

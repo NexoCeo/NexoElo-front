@@ -1,4 +1,5 @@
 import api from "./api";
+import type { WhatsAppSignupAssets } from "./whatsapp-signup";
 
 export type WhatsAppStatus = {
   conectado: boolean;
@@ -30,11 +31,14 @@ export async function buscarStatusWhatsApp() {
   return data;
 }
 export async function obterConfiguracaoCadastro() {
-  const { data } = await api.get<{ appId: string; configurationId: string }>("WhatsappBusiness/signup-config");
+  const { data } = await api.get<{ appId: string; configurationId: string; graphVersion?: string }>("WhatsappBusiness/signup-config");
   return data;
 }
-export async function concluirCadastro(code: string, wabaId: string, phoneNumberId: string) {
-  await api.post("WhatsappBusiness/conectar", { code, wabaId, phoneNumberId });
+export async function concluirCadastro(code: string, assets: WhatsAppSignupAssets) {
+  const { data } = await api.post<{ conectado: boolean; coexistencia?: boolean; sincronizacaoPendente?: boolean }>("WhatsappBusiness/conectar", {
+    code, wabaId: assets.messagingAccountIds[0], ...assets,
+  });
+  return data;
 }
 export async function salvarPreferenciasWhatsApp(preferencias: WhatsAppPreferencias) {
   await api.put("WhatsappBusiness/preferencias", preferencias);
