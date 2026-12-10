@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import api from "./api";
-import { calcularTotalOnline, consultarMinhaConfiguracaoPagamento, consultarDadosCadastraisAsaas, salvarDadosCadastraisAsaas, conectarContaRecebedora, type CadastroAsaas, type ConfiguracaoPagamento } from "./pagamentos-agendamento-service";
+import { calcularTotalOnline, consultarMinhaConfiguracaoPagamento, salvarModalidadePagamento, consultarDadosCadastraisAsaas, salvarDadosCadastraisAsaas, conectarContaRecebedora, type CadastroAsaas, type ConfiguracaoPagamento } from "./pagamentos-agendamento-service";
 
 const config: ConfiguracaoPagamento = {
   Modalidade: "AMBOS", OnlineDisponivel: true, ContaConectada: true,
@@ -58,3 +58,31 @@ describe("dados cadastrais do Asaas", () => {
       expect(api.post).toHaveBeenCalledWith("/pagamentos-agendamento/minha-configuracao");
     });
   });
+
+describe("salvamento da modalidade de pagamento", () => {
+  it("devolve a configuração persistida no PUT sem nova consulta", async () => {
+    vi.clearAllMocks();
+    vi.mocked(api.put).mockResolvedValueOnce({status:200,data:config});
+    expect(await salvarModalidadePagamento("AMBOS")).toEqual(config);
+    expect(api.put).toHaveBeenCalledWith("/pagamentos-agendamento/minha-configuracao",{Modalidade:"AMBOS"});
+    expect(api.get).not.toHaveBeenCalled();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+  it("retorna imediatamente a disponibilidade desabilitada ao salvar presencial", async () => {
+    const presencial={...config,Modalidade:"PRESENCIAL",OnlineDisponivel:false};
+    vi.mocked(api.put).mockResolvedValueOnce({status:200,data:presencial});
+    expect(await salvarModalidadePagamento("PRESENCIAL")).toEqual(presencial);
+  });
+  it("consulta o estado salvo se o backend antigo ainda responder 204", async () => {
+    vi.clearAllMocks();
+    vi.mocked(api.put).mockResolvedValueOnce({status:204});
+    vi.mocked(api.get).mockResolvedValueOnce({data:config});
+    expect(await salvarModalidadePagamento("AMBOS")).toEqual(config);
+    expect(api.get).toHaveBeenCalledWith("/pagamentos-agendamento/minha-configuracao");
+  });
+  it("não confirma alterações quando o servidor recusa o salvamento", async () => {
+    const erro=new Error("409");
+    vi.mocked(api.put).mockRejectedValueOnce(erro);
+    await expect(salvarModalidadePagamento("AMBOS")).rejects.toThrow("409");
+  });
+});

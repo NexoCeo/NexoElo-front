@@ -73,10 +73,12 @@ export default function ConfiguracaoPagamentos() {
   }, [showNotification]);
 
   async function salvar() {
+    if (saving || consultando || !config || modo === config.Modalidade) return;
     try {
       setSaving(true);
-      await salvarModalidadePagamento(modo);
-      await atualizarConta();
+      const data = await salvarModalidadePagamento(modo);
+      setConfig(data);
+      setModo(data.Modalidade);
       showNotification({type:"success",title:"Pagamento configurado",message:"As opções foram atualizadas para os próximos agendamentos."});
     } catch(error) {
       showNotification({type:"error",title:"Não foi possível salvar",message:mensagemErro(error)});
@@ -114,6 +116,7 @@ export default function ConfiguracaoPagamentos() {
     } finally { setCriando(false); }
   }
   async function consultarSituacao() {
+    if (saving || consultando) return;
     setConsultando(true);
     try {
       const data = await atualizarConta();
@@ -164,7 +167,7 @@ export default function ConfiguracaoPagamentos() {
             <button className={styles.secondary} type="button" disabled={criando||salvandoCadastro} onClick={()=>void salvarCadastro()}>{salvandoCadastro?"Salvando...":"Salvar dados cadastrais"}</button>
             <button className={styles.primary} type="submit" disabled={criando||salvandoCadastro}>{criando?"Criando conta...":"Criar conta recebedora Asaas"}</button>
           </form>}
-          {config?.ContaAsaas && <button type="button" disabled={consultando} onClick={()=>void consultarSituacao()} className={styles.secondary}>
+          {config?.ContaAsaas && <button type="button" disabled={consultando || saving} onClick={()=>void consultarSituacao()} className={styles.secondary}>
             {consultando?"Consultando...":"Atualizar situação cadastral"}
           </button>}
           {documentos && <div className={styles.cadastroAsaas}>
@@ -183,12 +186,12 @@ export default function ConfiguracaoPagamentos() {
                 <input type="radio" name="modalidade" value={item.value}
                   checked={modo === item.value}
                   onChange={() => setModo(item.value)}
-                  disabled={item.value !== "PRESENCIAL" && !config?.ContaConectada}/>
+                  disabled={saving || consultando || !config || (item.value !== "PRESENCIAL" && !config.ContaConectada)}/>
                 <span><strong>{item.title}</strong><small>{item.description}</small></span>
               </label>
             ))}
           </div>
-          <button type="button" className={styles.primary} disabled={saving || modo === config?.Modalidade}
+          <button type="button" className={styles.primary} disabled={saving || consultando || !config || modo === config.Modalidade}
             onClick={() => void salvar()}>{saving ? "Salvando..." : "Salvar configuração"}</button>
         </section>
         <section className={styles.panel}>

@@ -43,8 +43,14 @@ export async function consultarMinhaConfiguracaoPagamento() {
   const { data } = await api.post<ConfiguracaoPagamento>("/pagamentos-agendamento/minha-configuracao");
   return data;
 }
-export async function salvarModalidadePagamento(modalidade: ModalidadePagamento) {
-  await api.put("/pagamentos-agendamento/minha-configuracao", { Modalidade: modalidade });
+export async function salvarModalidadePagamento(modalidade: ModalidadePagamento): Promise<ConfiguracaoPagamento> {
+  const response = await api.put<ConfiguracaoPagamento>("/pagamentos-agendamento/minha-configuracao", { Modalidade: modalidade });
+  // Compatibilidade durante a implantação: o backend anterior respondia 204.
+  if (response.status === 204) {
+    const { data } = await api.get<ConfiguracaoPagamento>("/pagamentos-agendamento/minha-configuracao");
+    return data;
+  }
+  return response.data;
 }
 export async function consultarDadosCadastraisAsaas(): Promise<CadastroAsaas> {
   const { data } = await api.get<CadastroAsaas>("/pagamentos-agendamento/dados-cadastrais");
