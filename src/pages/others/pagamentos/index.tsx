@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
 import { useNotification } from "@/context/NotificationContext";
 import {
-  conectarContaRecebedora, consultarMinhaConfiguracaoPagamento,
+  conectarContaRecebedora, consultarMinhaConfiguracaoPagamento, consultarDocumentosAsaas,
   salvarModalidadePagamento, listarPagamentosPresenciaisPendentes, confirmarRecebimentoPresencial,
   type PagamentoPresencialPendente, type ConfiguracaoPagamento,
-  type ModalidadePagamento
+  type ModalidadePagamento, type CadastroAsaas, type DocumentoAsaas
 } from "@/services/pagamentos-agendamento-service";
 import styles from "./style.module.css";
 
 const MODALIDADES: { value: ModalidadePagamento; title: string; description: string }[] = [
   { value: "PRESENCIAL", title: "Pagamento presencial", description: "O cliente paga no estabelecimento após o atendimento." },
-  { value: "ONLINE", title: "Pagamento online", description: "O cliente paga antecipadamente pela Stripe." },
+  { value: "ONLINE", title: "Pagamento online", description: "O cliente paga antecipadamente pelo Asaas." },
   { value: "AMBOS", title: "Ambos", description: "O cliente escolhe entre pagar online ou no estabelecimento." },
 ];
 
@@ -20,6 +20,21 @@ export default function ConfiguracaoPagamentos() {
   const [modo, setModo] = useState<ModalidadePagamento>("PRESENCIAL");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [criando, setCriando] = useState(false);
+  const [documentos, setDocumentos] = useState<DocumentoAsaas[] | null>(null);
+  const [consultando, setConsultando] = useState(false);
+  const [cadastro, setCadastro] = useState<CadastroAsaas>({
+    Nome:"",Email:"",CpfCnpj:"",Nascimento:"",TipoEmpresa:"MEI",Celular:"",RendaMensal:0,
+    Rua:"",Numero:"",Bairro:"",Cep:"",Complemento:""
+  });
+  const pj = cadastro.CpfCnpj.replace(/\D/g,"").length > 11;
+  const alterar = (campo: keyof CadastroAsaas, valor: string | number) => setCadastro(prev => ({...prev,[campo]:valor}));
+  const mensagemErro = (error: unknown) => (error as {response?:{data?:{erro?:string}}})?.response?.data?.erro || "Não foi possível concluir a operação. Consulte o suporte.";
+  async function atualizarConta() {
+    const data = await consultarMinhaConfiguracaoPagamento();
+    setConfig(data); setModo(data.Modalidade);
+    return data;
+  }
   const [recebimentos, setRecebimentos] = useState<PagamentoPresencialPendente[]>([]);
   const [confirmando, setConfirmando] = useState<number | null>(null);
   useEffect(() => {
@@ -59,44 +74,71 @@ export default function ConfiguracaoPagamentos() {
       setConfig(prev => prev ? {...prev, Modalidade: modo} : prev);
       showNotification({type:"success",title:"Pagamento configurado",message:"As opções foram atualizadas para os próximos agendamentos."});
     } catch {
-      showNotification({type:"error",title:"Não foi possível salvar",message:"Para aceitar pagamento online, conecte primeiro sua conta Stripe e conclua a verificação."});
+      showNotification({type:"error",title:"Não foi possível salvar",message:"Para aceitar pagamento online, conecte primeiro sua conta Asaas e conclua a verificação."});
     } finally { setSaving(false); }
   }
 
-  async function conectar() {
+  async function conectar(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setCriando(true);
     try {
-      await conectarContaRecebedora();
+      await conectarContaRecebedora(cadastro);
+      await atualizarConta();
+      showNotification({type:"success",title:"Conta Asaas criada",message:"Consulte a aprovação cadastral após a validação inicial."});
     } catch (error) {
-      const response = error as { response?: { data?: { erro?: string; codigo?: string; stripeRequestId?: string; camposInvalidos?: string[] } } };
-      const details = response?.response?.data;
-      const platformRestriction = details?.codigo === "account_creation_losses_collector_unavailable";
-      const campos = details?.camposInvalidos?.join("; ");
-      const message = platformRestriction
-        ? "A integração de pagamentos online da NexoCeo aguarda uma habilitação da Stripe. Não há pendência no seu cadastro. Você pode continuar aceitando pagamentos presenciais."
-        : details?.codigo === "invalid_fields" && campos
-          ? `A Stripe rejeitou os seguintes campos: ${campos}. Referência: ${details.stripeRequestId ?? "não disponível"}.`
-          : details?.erro || "Não foi possível iniciar a conexão da conta recebedora. Consulte os logs do backend.";
-      showNotification({
-        type: "error",
-        title: platformRestriction ? "Integração Stripe pendente" : "Stripe indisponível",
-        message,
-      });
-    }
+      showNotification({type:"error",title:"Cadastro Asaas",message:mensagemErro(error)});
+    } finally { setCriando(false); }
+  }
+  async function consultarSituacao() {
+    setConsultando(true);
+    try {
+      const data = await atualizarConta();
+      if (!data.ContaConectada && data.ContaAsaas) setDocumentos(await consultarDocumentosAsaas());
+      else setDocumentos(null);
+    } catch(error) {
+      showNotification({type:"error",title:"Situação cadastral",message:mensagemErro(error)});
+    } finally {setConsultando(false);}
   }
 
   return (
     <main className={styles.page}>
       <h1>Formas de pagamento</h1>
       <p className={styles.subtitle}>Defina como seus clientes poderão pagar pelos agendamentos. A assinatura do NexoElo não é afetada.</p>
-      {loading ? <div aria-busy="true" role="status" aria-label="Carregando formas de pagamento"><section className={styles.panel}><h2>Recebimentos pela Stripe</h2><div role="status" aria-label={"Carregando conta"} aria-busy="true" style={{display:"grid",gap:10,minWidth:0}}>{Array.from({length:3},(_,index)=><div key={index} aria-hidden="true" style={{height:48,borderRadius:9,background:"var(--theme-surface-muted, var(--theme-background2))",border:"1px solid var(--theme-bottom)"}} />)}</div></section><section className={styles.panel}><h2>Quais pagamentos deseja aceitar?</h2><div role="status" aria-label={"Carregando modalidades"} aria-busy="true" style={{display:"grid",gap:10,minWidth:0}}>{Array.from({length:4},(_,index)=><div key={index} aria-hidden="true" style={{height:48,borderRadius:9,background:"var(--theme-surface-muted, var(--theme-background2))",border:"1px solid var(--theme-bottom)"}} />)}</div></section><section className={styles.panel}><h2>Pagamentos presenciais pendentes</h2><div role="status" aria-label={"Carregando recebimentos"} aria-busy="true" style={{display:"grid",gap:10,minWidth:0}}>{Array.from({length:2},(_,index)=><div key={index} aria-hidden="true" style={{height:48,borderRadius:9,background:"var(--theme-surface-muted, var(--theme-background2))",border:"1px solid var(--theme-bottom)"}} />)}</div></section></div> : <>
+      {loading ? <div aria-busy="true" role="status" aria-label="Carregando formas de pagamento"><section className={styles.panel}><h2>Recebimentos pelo Asaas</h2><div role="status" aria-label={"Carregando conta"} aria-busy="true" style={{display:"grid",gap:10,minWidth:0}}>{Array.from({length:3},(_,index)=><div key={index} aria-hidden="true" style={{height:48,borderRadius:9,background:"var(--theme-surface-muted, var(--theme-background2))",border:"1px solid var(--theme-bottom)"}} />)}</div></section><section className={styles.panel}><h2>Quais pagamentos deseja aceitar?</h2><div role="status" aria-label={"Carregando modalidades"} aria-busy="true" style={{display:"grid",gap:10,minWidth:0}}>{Array.from({length:4},(_,index)=><div key={index} aria-hidden="true" style={{height:48,borderRadius:9,background:"var(--theme-surface-muted, var(--theme-background2))",border:"1px solid var(--theme-bottom)"}} />)}</div></section><section className={styles.panel}><h2>Pagamentos presenciais pendentes</h2><div role="status" aria-label={"Carregando recebimentos"} aria-busy="true" style={{display:"grid",gap:10,minWidth:0}}>{Array.from({length:2},(_,index)=><div key={index} aria-hidden="true" style={{height:48,borderRadius:9,background:"var(--theme-surface-muted, var(--theme-background2))",border:"1px solid var(--theme-bottom)"}} />)}</div></section></div> : <>
         <section className={styles.panel}>
-          <h2>Recebimentos pela Stripe</h2>
+          <h2>Recebimentos pelo Asaas</h2>
           <p>O dinheiro dos atendimentos online será direcionado à sua conta de recebimento, não à conta usada na assinatura do NexoElo.</p>
-          <p className={styles.state}>{config?.ContaConectada ? "Conta recebedora verificada e habilitada" :
-            config?.ContaStripe ? "Conta conectada, aguardando habilitação da Stripe" : "Nenhuma conta recebedora conectada"}</p>
-          <button type="button" onClick={() => void conectar()} className={styles.secondary}>
-            {config?.ContaStripe ? "Continuar configuração na Stripe" : "Conectar minha conta Stripe"}
-          </button>
+          <p className={styles.state}>{config?.ContaConectada ? "Conta recebedora aprovada pelo Asaas" :
+            config?.ContaAsaas ? "Conta cadastrada, aguardando aprovação" : "Nenhuma conta recebedora cadastrada"}</p>
+          {!config?.ContaAsaas && config && <form className={styles.cadastroAsaas} onSubmit={conectar}>
+            <p>Preencha os dados do titular da conta. O Asaas pode solicitar documentação e selfie para concluir a aprovação.</p>
+            {([
+              ["Nome","Nome completo ou razão social","text"],["Email","E-mail","email"],["CpfCnpj","CPF ou CNPJ","text"],
+              ["Celular","Celular com DDD","tel"],["Cep","CEP","text"],["Rua","Logradouro","text"],
+              ["Numero","Número","text"],["Bairro","Bairro","text"],["Complemento","Complemento","text"]
+            ] as const).map(([campo,label,tipo])=><label key={campo}>{label}
+              <input type={tipo} value={cadastro[campo]} required={campo!=="Complemento"} onChange={e=>alterar(campo,e.target.value)}/>
+            </label>)}
+            {pj ? <label>Tipo de empresa<select value={cadastro.TipoEmpresa} onChange={e=>alterar("TipoEmpresa",e.target.value)}>
+              <option value="MEI">MEI</option><option value="LIMITED">Sociedade limitada</option>
+              <option value="INDIVIDUAL">Empresário individual</option><option value="ASSOCIATION">Associação</option>
+            </select></label> : <label>Data de nascimento<input type="date" required value={cadastro.Nascimento} onChange={e=>alterar("Nascimento",e.target.value)}/></label>}
+            <label>{pj?"Faturamento mensal (R$)":"Renda mensal (R$)"}
+              <input type="number" min="0.01" step="0.01" required value={cadastro.RendaMensal||""} onChange={e=>alterar("RendaMensal",Number(e.target.value))}/>
+            </label>
+            <p>Os dados serão enviados ao Asaas para abertura da conta de recebimento. <a href="https://www.asaas.com/termos-de-uso" target="_blank" rel="noreferrer">Consulte os termos do Asaas.</a></p>
+            <button className={styles.primary} type="submit" disabled={criando}>{criando?"Criando conta...":"Criar conta recebedora Asaas"}</button>
+          </form>}
+          {config?.ContaAsaas && <button type="button" disabled={consultando} onClick={()=>void consultarSituacao()} className={styles.secondary}>
+            {consultando?"Consultando...":"Atualizar situação cadastral"}
+          </button>}
+          {documentos && <div className={styles.cadastroAsaas}>
+            {documentos.length===0?<p>Nenhuma pendência documental retornada. Consulte a situação novamente mais tarde.</p>:documentos.map((doc,i)=><div key={i}>
+              <strong>{doc.descricao||doc.tipo||"Documento"}</strong><p>{doc.status}</p>
+              {doc.url?<a href={doc.url} target="_blank" rel="noreferrer">Enviar documento pelo Asaas</a>:
+                doc.status!=="APPROVED"&&<small>Se for exigido envio sem link, contate o suporte.</small>}
+            </div>)}
+          </div>}
         </section>
         <section className={styles.panel}>
           <h2>Quais pagamentos deseja aceitar?</h2>

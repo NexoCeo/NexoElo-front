@@ -36,7 +36,7 @@ import {
 import { obterAgendaPublica } from "@/services/agenda-publica-service";
 import {
   calcularTotalOnline, consultarPagamentoPublico, iniciarPagamentoOnline, registrarPagamentoPresencial,
-  type ConfiguracaoPagamento
+  type ConfiguracaoPagamento, type MeioOnline
 } from "@/services/pagamentos-agendamento-service";
 import { getClienteFinalUser } from "@/services/cliente-final-auth-token";
 import {
@@ -268,6 +268,7 @@ export default function ClienteFinalAgendar() {
   const [configPagamento, setConfigPagamento] = useState<ConfiguracaoPagamento | null>(null);
   const [loadingPagamento, setLoadingPagamento] = useState(false);
   const [metodoPagamento, setMetodoPagamento] = useState<"PRESENCIAL" | "ONLINE">("PRESENCIAL");
+  const [meioOnline,setMeioOnline] = useState<MeioOnline>("PIX");
   const [loadingResponsaveis, setLoadingResponsaveis] = useState(false);
   const [loadingProfissionais, setLoadingProfissionais] = useState(false);
   const [loadingServicos, setLoadingServicos] = useState(false);
@@ -297,7 +298,7 @@ export default function ClienteFinalAgendar() {
   const atendimentos = selecoes.map(item => ({ ServicoId: item.servico.Id, ProfissionalId: item.profissionalId }));
   const multiplosProfissionais = new Set(atendimentos.map(item => item.ProfissionalId)).size > 1;
   const totalValor = selectedServicos.reduce((total, servico) => total + Number(servico.Valor || 0), 0);
-  const totalOnline = configPagamento ? calcularTotalOnline(totalValor, configPagamento) : null;
+  const totalOnline = configPagamento ? calcularTotalOnline(totalValor, configPagamento, meioOnline) : null;
   const totalDuracao = selectedServicos.reduce((total, servico) => total + Number(servico.TempoEstimadoMinutos || 0), 0);
   const responsavelEhEmpresa = selectedResponsavel?.TipoUsuario === "EMPRESA";
   const minDate = useMemo(() => toDateInputValue(new Date()), []);
@@ -776,14 +777,14 @@ export default function ClienteFinalAgendar() {
         ServicoIds: servicoIds,
         DataAgendamento: dataAgendamento,
       });
-      // A reserva existe antes do encaminhamento à Stripe.
+      // A reserva existe antes do encaminhamento ao Asaas.
       // Caso o checkout falhe, o cliente poderá retomar o pagamento no histórico.
       const data = criado as {Id?:number;id?:number};
       const idCriado = Number(data.Id ?? data.id);
       try {
         if (!Number.isInteger(idCriado) || idCriado <= 0) throw new Error("ID do agendamento indisponível.");
         if (metodoPagamento === "ONLINE") {
-          await iniciarPagamentoOnline(idCriado);
+          await iniciarPagamentoOnline(idCriado, meioOnline);
           return;
         }
         await registrarPagamentoPresencial(idCriado);
@@ -1277,11 +1278,18 @@ export default function ClienteFinalAgendar() {
                         <label><input type="radio" name="pagamento" checked={metodoPagamento === "ONLINE"}
                           disabled={!configPagamento.OnlineDisponivel}
                           onChange={() => setMetodoPagamento("ONLINE")} />
-                          <span><strong>Pagar agora pela Stripe</strong>
-                            <small>{configPagamento.OnlineDisponivel ? "Pagamento com cartão. O custo de processamento é acrescentado ao valor dos serviços." :
+                          <span><strong>Pagar agora pelo Asaas</strong>
+                            <small>{configPagamento.OnlineDisponivel ? "Pagamento com Pix ou cartão. O custo de processamento é acrescentado ao valor dos serviços." :
                               "O estabelecimento ainda não habilitou sua conta recebedora."}</small></span>
                         </label>
                       )}
+                      {metodoPagamento === "ONLINE" && <div className={styles.confirmationPaymentBreakdown}>
+                        <label>Forma de pagamento
+                          <select value={meioOnline} onChange={e=>setMeioOnline(e.target.value as MeioOnline)}>
+                            <option value="PIX">Pix</option><option value="CREDIT_CARD">Cartão de crédito à vista</option>
+                          </select>
+                        </label>
+                      </div>}
                       {metodoPagamento === "ONLINE" && totalOnline && (
                         <div className={styles.confirmationPaymentBreakdown}>
                           <span>Serviços <strong>{formatCurrency(totalValor)}</strong></span>
