@@ -1,4 +1,5 @@
 import api from "./api";
+import { formatEmailDisplay } from "@/context/UserContext";
 
 export type ModalidadePagamento = "PRESENCIAL" | "ONLINE" | "AMBOS";
 export type ConfiguracaoPagamento = {
@@ -46,13 +47,13 @@ export async function salvarModalidadePagamento(modalidade: ModalidadePagamento)
 }
 export async function consultarDadosCadastraisAsaas(): Promise<CadastroAsaas> {
   const { data } = await api.get<CadastroAsaas>("/pagamentos-agendamento/dados-cadastrais");
-  return data;
+  return { ...data, Email: formatEmailDisplay(data.Email) };
 }
 export async function salvarDadosCadastraisAsaas(cadastro: CadastroAsaas) {
-  await api.put("/pagamentos-agendamento/dados-cadastrais", cadastro);
+  await api.put("/pagamentos-agendamento/dados-cadastrais", { ...cadastro, Email: formatEmailDisplay(cadastro.Email) });
 }
 export async function conectarContaRecebedora(cadastro: CadastroAsaas) {
-  await api.post("/pagamentos-agendamento/conectar-asaas", cadastro);
+  await api.post("/pagamentos-agendamento/conectar-asaas", { ...cadastro, Email: formatEmailDisplay(cadastro.Email) });
 }
 export async function consultarDocumentosAsaas() {
   const { data } = await api.get<DocumentoAsaas[]>("/pagamentos-agendamento/documentos-asaas");

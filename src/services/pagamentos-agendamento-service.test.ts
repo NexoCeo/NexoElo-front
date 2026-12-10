@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import api from "./api";
-import { calcularTotalOnline, consultarDadosCadastraisAsaas, salvarDadosCadastraisAsaas, type CadastroAsaas, type ConfiguracaoPagamento } from "./pagamentos-agendamento-service";
+import { calcularTotalOnline, consultarDadosCadastraisAsaas, salvarDadosCadastraisAsaas, conectarContaRecebedora, type CadastroAsaas, type ConfiguracaoPagamento } from "./pagamentos-agendamento-service";
 
 const config: ConfiguracaoPagamento = {
   Modalidade: "AMBOS", OnlineDisponivel: true, ContaConectada: true,
@@ -20,21 +20,26 @@ describe("tarifas do Asaas", () => {
   });
 });
 
-vi.mock("./api", () => ({ default: { get: vi.fn(), put: vi.fn() } }));
+vi.mock("./api", () => ({ default: { get: vi.fn(), put: vi.fn(), post: vi.fn() } }));
 
 describe("dados cadastrais do Asaas", () => {
   const cadastro: CadastroAsaas = { Nome:"Titular Teste", Email:"titular@example.com", CpfCnpj:"",
     Nascimento:"", TipoEmpresa:"", Celular:"", RendaMensal:0, Rua:"", Numero:"",
     Bairro:"", Cep:"", Complemento:"" };
   it("consulta somente os dados do usuário autenticado sem depender da sessão local", async () => {
-    vi.mocked(api.get).mockResolvedValue({data:cadastro});
+    vi.mocked(api.get).mockResolvedValue({data:{...cadastro, Email:"  TITULAR@EXAMPLE.COM  "}});
     expect(await consultarDadosCadastraisAsaas()).toEqual(cadastro);
     expect(api.get).toHaveBeenCalledWith("/pagamentos-agendamento/dados-cadastrais");
   });
   it("salva os complementos no banco sem criar subconta", async () => {
     vi.mocked(api.put).mockResolvedValue({data:undefined});
     const atualizado = {...cadastro,Rua:"Rua de teste",Numero:"10"};
-    await salvarDadosCadastraisAsaas(atualizado);
+    await salvarDadosCadastraisAsaas({...atualizado, Email:"TITULAR@EXAMPLE.COM"});
     expect(api.put).toHaveBeenCalledWith("/pagamentos-agendamento/dados-cadastrais",atualizado);
+  });
+  it("normaliza o e-mail também ao criar a conta recebedora", async () => {
+    vi.mocked(api.post).mockResolvedValue({data:undefined});
+    await conectarContaRecebedora({...cadastro, Email:" TITULAR@EXAMPLE.COM "});
+    expect(api.post).toHaveBeenCalledWith("/pagamentos-agendamento/conectar-asaas", cadastro);
   });
 });
