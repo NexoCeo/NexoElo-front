@@ -10,6 +10,10 @@ export type WhatsAppStatus = {
   confirmacoes: boolean;
   lembretes: boolean;
   promocoes: boolean;
+  tokens?: { limite: number; usados: number; disponiveis: number; competencia: string; renovaEm: string };
+  enviosDisponiveis?: boolean;
+  horasAntecedencia?: number;
+  limiteMensalReais?: number;
   consumoMes?: number;
   mensagensEnviadas?: number;
   mensagensEntregues?: number;

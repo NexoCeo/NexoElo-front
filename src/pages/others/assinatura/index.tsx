@@ -1,4 +1,4 @@
-import { planoPagoDaUrl } from "@/services/plano-assinatura";
+import { planoPagoDaUrl, limiteTokensWhatsApp } from "@/services/plano-assinatura";
 import { isAxiosError } from "axios";
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -220,12 +220,12 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
                   </span>
                 </li>
                 <li className={styles.feature}>
-                  {plano.id === "PREMIUM"
+                  {limiteTokensWhatsApp(plano.id) > 0
                     ? <FaCheck className={styles.featureIcon} aria-hidden="true" />
                     : <FaTimes className={styles.off} aria-hidden="true" />}
-                  <span className={plano.id === "PREMIUM" ? "" : styles.off}>
+                  <span className={limiteTokensWhatsApp(plano.id) > 0 ? "" : styles.off}>
                     {t("subscription.whatsappAutomation")}
-                    {plano.id === "PREMIUM" && <> <span className={styles.comingSoon}>{t("subscription.inDevelopment")}</span></>}
+                    {limiteTokensWhatsApp(plano.id) > 0 && <> · {limiteTokensWhatsApp(plano.id).toLocaleString(lang === "pt" ? "pt-BR" : "en-US")} {t("wh.tokensPerMonth")} <span className={styles.comingSoon}>{t("subscription.inDevelopment")}</span></>}
                   </span>
                 </li>
               </ul>

@@ -1,3 +1,4 @@
+import { limiteTokensWhatsApp } from "@/services/plano-assinatura";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { FaHome, FaCalendarAlt, FaTools, FaUsers, FaThLarge, FaChartPie, FaFileAlt, FaClock, FaChartLine, FaWhatsapp, FaCreditCard, FaTimes, FaCog, FaChevronDown, FaChevronUp, FaBullhorn } from "react-icons/fa";
@@ -39,7 +40,7 @@ function MobileNavigation() {
       setAccess({
         reports: assinatura.AcessoAtivo && (assinatura.Plano === "GRATIS" || assinatura.RelatoriosLiberados),
         analytics: assinatura.AcessoAtivo && (assinatura.Plano === "GRATIS" || assinatura.Plano === "PREMIUM"),
-        whatsapp: assinatura.AcessoAtivo && assinatura.Plano === "PREMIUM",
+        whatsapp: limiteTokensWhatsApp(assinatura.Plano, assinatura.AcessoAtivo) > 0,
       });
     }).catch(() => { if (active) setAccess({ reports: false, analytics: false, whatsapp: false }); });
     return () => { active = false; };

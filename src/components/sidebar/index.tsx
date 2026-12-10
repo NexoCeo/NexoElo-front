@@ -1,3 +1,4 @@
+import { limiteTokensWhatsApp } from "@/services/plano-assinatura";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { FaCalendarAlt, FaChartPie, FaFileAlt, FaChartLine, FaClock, FaHome, FaTimes, FaTools, FaWhatsapp, FaCreditCard, FaCog, FaChevronDown, FaChevronUp, FaUsers, FaBullhorn } from "react-icons/fa";
@@ -43,7 +44,7 @@ export default function Sidebar({ isMenuOpen, closeMenu }: SidebarProps) {
       if (active) {
         setRelatoriosLiberados(acesso.AcessoAtivo && (acesso.Plano === "GRATIS" || acesso.RelatoriosLiberados));
         setAnaliseLiberada(acesso.AcessoAtivo && (acesso.Plano === "GRATIS" || acesso.Plano === "PREMIUM"));
-        setWhatsAppLiberado(acesso.AcessoAtivo && acesso.Plano === "PREMIUM");
+        setWhatsAppLiberado(limiteTokensWhatsApp(acesso.Plano, acesso.AcessoAtivo) > 0);
       }
     }).catch(() => { if (active) { setRelatoriosLiberados(false); setAnaliseLiberada(false); setWhatsAppLiberado(false); } });
     return () => { active = false; };

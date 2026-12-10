@@ -1,3 +1,4 @@
+import { limiteTokensWhatsApp } from "@/services/plano-assinatura";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import LoadingState from "@/components/loading-state";
@@ -74,12 +75,12 @@ export default function AssinaturaGate({
   }
   if (erro || !state) return <p style={{ padding: 24 }}>{t("gate.error")}</p>;
   if (!state.AcessoAtivo && !erro) return <Navigate to={base + "/assinatura/planos"} replace />;
-  if ((relatorios && state.Plano !== "GRATIS" && !state.RelatoriosLiberados) || (premium && state.Plano !== "PREMIUM" && state.Plano !== "GRATIS") || (whatsappOnly && state.Plano !== "PREMIUM"))
+  if ((relatorios && state.Plano !== "GRATIS" && !state.RelatoriosLiberados) || (premium && state.Plano !== "PREMIUM" && state.Plano !== "GRATIS") || (whatsappOnly && limiteTokensWhatsApp(state.Plano, state.AcessoAtivo) === 0))
     return <main style={{ padding: 32 }}>
-      <h1>{!state.AcessoAtivo ? t("gate.subscriptionNeeded") : (whatsappOnly || (premium && state.Plano !== "PREMIUM" && state.Plano !== "GRATIS")) ? t("gate.premiumOnly") : t("gate.intermediateOnly")}</h1>
+      <h1>{!state.AcessoAtivo ? t("gate.subscriptionNeeded") : (premium && state.Plano !== "PREMIUM" && state.Plano !== "GRATIS") ? t("gate.premiumOnly") : t("gate.intermediateOnly")}</h1>
       <p>{!state.AcessoAtivo
         ? t("gate.trialEnded")
-        : (whatsappOnly || (premium && state.Plano !== "PREMIUM" && state.Plano !== "GRATIS")) ? t("gate.analyticsOnly") : t("gate.reportsOnly")}</p>
+        : (premium && state.Plano !== "PREMIUM" && state.Plano !== "GRATIS") ? t("gate.analyticsOnly") : whatsappOnly ? t("gate.whatsappOnly") : t("gate.reportsOnly")}</p>
       <Link to={base + "/assinatura"}>{t("gate.viewPlans")}</Link>
     </main>;
   if (preloadDashboard && initialAgenda && typeof children === "function") {

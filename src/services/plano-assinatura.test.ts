@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizarPlanoAssinatura, planoPagoDaUrl } from "./plano-assinatura";
+import { normalizarPlanoAssinatura, planoPagoDaUrl, limiteTokensWhatsApp } from "./plano-assinatura";
 
 describe("nomenclatura de assinaturas", () => {
   it.each([
@@ -19,5 +19,19 @@ describe("nomenclatura de assinaturas", () => {
     expect(planoPagoDaUrl("GRATIS")).toBeNull();
     expect(normalizarPlanoAssinatura("GRATIS")).toBe("GRATIS");
     expect(normalizarPlanoAssinatura("DESCONHECIDO")).toBe("SEM_PLANO");
+  });
+});
+
+describe("franquia WhatsApp", () => {
+  it.each([
+    ["INTERMEDIARIO",true,1000],
+    ["PREMIUM",true,2200],
+    ["ESSENCIAL",true,0],
+    ["GRATIS",true,0],
+    ["PREMIUM",false,0],
+    ["INTERMEDIARIO",false,0],
+    ["SEM_PLANO",true,0],
+  ] as const)("calcula limite de %s (ativo=%s)", (plano,ativo,limite) => {
+    expect(limiteTokensWhatsApp(plano,ativo)).toBe(limite);
   });
 });

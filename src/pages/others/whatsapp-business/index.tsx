@@ -38,14 +38,16 @@ export default function WhatsAppBusiness() {
 
   const [available, setAvailable] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [statusError,setStatusError]=useState(false);
 
   async function refresh() {
     try {
       const response = await buscarStatusWhatsApp();
       setStatus(response);
-      setPreferences(old => ({ ...old, confirmacoes: response.confirmacoes, lembretes: response.lembretes, promocoes: response.promocoes }));
+      setStatusError(false);
+      setPreferences(old => ({ ...old, confirmacoes: response.confirmacoes, lembretes: response.lembretes, promocoes: response.promocoes, horasAntecedencia: response.horasAntecedencia ?? old.horasAntecedencia, limiteMensalReais: response.limiteMensalReais ?? old.limiteMensalReais }));
       setAvailable(response.integracaoDisponivel === true);
-    } catch { setAvailable(false); }
+    } catch { setAvailable(false); setStatusError(true); setStatus(null); }
     finally { setInitialLoading(false); }
   }
   useEffect(() => { void refresh(); }, []);
@@ -96,6 +98,8 @@ export default function WhatsAppBusiness() {
     finally { setBusy(false); }
   }
   const connected = Boolean(status?.conectado);
+  const tokens = status?.tokens;
+  const numero = (valor: number) => valor.toLocaleString(lang === "pt" ? "pt-BR" : "en-US");
   const metrics = [
     { label: t("wh.sent"), value: status?.mensagensEnviadas ?? 0, icon: <FaPaperPlane /> },
     { label: t("wh.delivered"), value: status?.mensagensEntregues ?? 0, icon: <FaCheckCircle /> },
@@ -133,6 +137,19 @@ export default function WhatsAppBusiness() {
         {connected ? <button className={styles.secondary} disabled={busy} onClick={disconnect}>{t("wh.disconnect")}</button> : <button className={styles.button} disabled={busy || !available} onClick={connect}><FaWhatsapp aria-hidden="true" />{busy ? t("wh.connecting") : t("wh.connect")}<FaArrowRight aria-hidden="true" /></button>}
         <span className={styles.microCopy}>{t("wh.secureMeta")}</span>
       </div>
+    </section>
+    <section className={styles.card + " " + styles.tokenCard} aria-label={t("wh.tokensTitle")}>
+      <div className={styles.sectionHeading}><div><span className={styles.sectionKicker}>{t("wh.control")}</span><h2>{t("wh.tokensTitle")}</h2></div></div>
+      {tokens ? <>
+        <div className={styles.tokenValues}>
+          <div><span>{t("wh.tokensAvailable")}</span><strong>{numero(tokens.disponiveis)}</strong></div>
+          <div><span>{t("wh.tokensUsed")}</span><strong>{numero(tokens.usados)}</strong></div>
+          <div><span>{t("wh.tokensLimit")}</span><strong>{numero(tokens.limite)}</strong></div>
+        </div>
+        <progress className={styles.tokenProgress} value={Math.min(tokens.usados,tokens.limite)} max={Math.max(1,tokens.limite)} aria-label={t("wh.tokensUsed")} />
+        <p className={styles.muted}>{t("wh.tokensRenew")} {tokens.renovaEm.split("-").reverse().join("/")}</p>
+        {!status?.enviosDisponiveis && <p className={styles.helperText}>{t("wh.tokensPending")}</p>}
+      </> : <p role="status" className={styles.muted}>{statusError ? t("wh.tokensError") : t("wh.tokensUnavailable")}</p>}
     </section>
     <section className={styles.metricsSection} aria-labelledby="metrics-title">
       <div className={styles.sectionHeading}><div><span className={styles.sectionKicker}>{t("wh.overview")}</span><h2 id="metrics-title">{t("wh.summary")}</h2></div><small className={styles.muted}>{t("wh.metricsNote")}</small></div>

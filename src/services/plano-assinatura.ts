@@ -18,3 +18,12 @@ export function normalizarPlanoAssinatura(valor: unknown): PlanoAssinatura {
   if (valor === "GRATIS") return "GRATIS";
   return planoPagoDaUrl(valor) ?? "SEM_PLANO";
 }
+
+export function limiteTokensWhatsApp(plano: unknown, acessoAtivo = true): number {
+  if (!acessoAtivo) return 0;
+  switch (normalizarPlanoAssinatura(plano)) {
+    case "INTERMEDIARIO": return 1000;
+    case "PREMIUM": return 2200;
+    default: return 0;
+  }
+}

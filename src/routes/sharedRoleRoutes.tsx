@@ -159,10 +159,10 @@ export default function SharedRoleRoutes({
         </>
       )}
 
-      {!requireApprovedProfessional && (
+      {canManagePayments && (
         <>
-          <Route path="analise-dados/whatsapp-business" element={<ProtectedRoute><AssinaturaGate whatsappOnly><WhatsAppBusiness /></AssinaturaGate></ProtectedRoute>} />
-          <Route path="analise-dados/whatsapp-business/automacoes-marketing" element={<ProtectedRoute><AssinaturaGate whatsappOnly><MarketingAutomations /></AssinaturaGate></ProtectedRoute>} />
+          <Route path="analise-dados/whatsapp-business" element={<ProtectedRoute allowedRoles={["EMPRESA", "AUTONOMO"]}><AssinaturaGate whatsappOnly><WhatsAppBusiness /></AssinaturaGate></ProtectedRoute>} />
+          <Route path="analise-dados/whatsapp-business/automacoes-marketing" element={<ProtectedRoute allowedRoles={["EMPRESA", "AUTONOMO"]}><AssinaturaGate whatsappOnly><MarketingAutomations /></AssinaturaGate></ProtectedRoute>} />
         </>
       )}
 
