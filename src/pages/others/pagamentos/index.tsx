@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useUser } from "@/context/UserContext";
 import { useNotification } from "@/context/NotificationContext";
 import {
   conectarContaRecebedora, consultarMinhaConfiguracaoPagamento, consultarDocumentosAsaas,
@@ -16,6 +17,7 @@ const MODALIDADES: { value: ModalidadePagamento; title: string; description: str
 
 export default function ConfiguracaoPagamentos() {
   const { showNotification } = useNotification();
+  const { usuario } = useUser();
   const [config, setConfig] = useState<ConfiguracaoPagamento | null>(null);
   const [modo, setModo] = useState<ModalidadePagamento>("PRESENCIAL");
   const [loading, setLoading] = useState(true);
@@ -24,7 +26,7 @@ export default function ConfiguracaoPagamentos() {
   const [documentos, setDocumentos] = useState<DocumentoAsaas[] | null>(null);
   const [consultando, setConsultando] = useState(false);
   const [cadastro, setCadastro] = useState<CadastroAsaas>({
-    Nome:"",Email:"",CpfCnpj:"",Nascimento:"",TipoEmpresa:"MEI",Celular:"",RendaMensal:0,
+    Nome:usuario?.Nome??"",Email:usuario?.Email??"",CpfCnpj:usuario?.Cnpj??"",Nascimento:"",TipoEmpresa:"MEI",Celular:usuario?.Telefone??"",RendaMensal:0,
     Rua:"",Numero:"",Bairro:"",Cep:"",Complemento:""
   });
   const pj = cadastro.CpfCnpj.replace(/\D/g,"").length > 11;
@@ -111,7 +113,7 @@ export default function ConfiguracaoPagamentos() {
           <p className={styles.state}>{config?.ContaConectada ? "Conta recebedora aprovada pelo Asaas" :
             config?.ContaAsaas ? "Conta cadastrada, aguardando aprovação" : "Nenhuma conta recebedora cadastrada"}</p>
           {!config?.ContaAsaas && config && <form className={styles.cadastroAsaas} onSubmit={conectar}>
-            <p>Preencha os dados do titular da conta. O Asaas pode solicitar documentação e selfie para concluir a aprovação.</p>
+            <p>Confira os dados preenchidos a partir do seu perfil e complete os dados do titular. O nome deve ser o nome civil ou a razão social registrados. O Asaas pode solicitar documentação e selfie.</p>
             {([
               ["Nome","Nome completo ou razão social","text"],["Email","E-mail","email"],["CpfCnpj","CPF ou CNPJ","text"],
               ["Celular","Celular com DDD","tel"],["Cep","CEP","text"],["Rua","Logradouro","text"],
