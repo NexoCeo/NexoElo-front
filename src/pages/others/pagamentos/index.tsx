@@ -138,7 +138,7 @@ export default function ConfiguracaoPagamentos() {
             <button type="button" className={styles.secondary} disabled={carregandoCadastro} onClick={()=>void recarregarCadastro()}>{carregandoCadastro?"Carregando...":"Tentar novamente"}</button>
           </div>}
           {!config?.ContaAsaas && config && cadastro && <form className={styles.cadastroAsaas} onSubmit={conectar}>
-            <p>Os dados foram carregados do seu cadastro no NexoElo. Confira o nome civil ou razão social e complete somente os dados que ainda não estão cadastrados. Você pode salvá-los sem criar a conta Asaas.</p>
+            <p>Os dados foram carregados do seu cadastro no NexoElo. O endereço pode ser sugerido a partir da localização cadastrada. Confira o nome civil ou razão social e o endereço antes de enviar. Complete apenas os dados faltantes.</p>
             {([
               ["Nome","Nome completo ou razão social","text"],["Email","E-mail","email"],["CpfCnpj","CPF ou CNPJ","text"],
               ["Celular","Celular com DDD","tel"],["Cep","CEP","text"],["Rua","Logradouro","text"],
@@ -146,6 +146,7 @@ export default function ConfiguracaoPagamentos() {
             ] as const).map(([campo,label,tipo])=><label key={campo}>{label}
               <input type={tipo} value={cadastro[campo]} required={campo!=="Complemento"} onChange={e=>alterar(campo,e.target.value)}/>
             </label>)}
+            <small>Endereço sugerido por geocodificação reversa. Confira especialmente o número e o CEP. Dados de localização © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>.</small>
             {pj ? <label>Tipo de empresa<select required value={cadastro.TipoEmpresa} onChange={e=>alterar("TipoEmpresa",e.target.value)}>
               <option value="">Selecione o tipo de empresa</option><option value="MEI">MEI</option><option value="LIMITED">Sociedade limitada</option>
               <option value="INDIVIDUAL">Empresário individual</option><option value="ASSOCIATION">Associação</option>
