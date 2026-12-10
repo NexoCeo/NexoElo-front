@@ -12,13 +12,13 @@ type GateChildren = ReactNode | ((data: DashboardInitialAgenda) => ReactNode);
 export default function AssinaturaGate({
   children,
   relatorios = false,
-  avancado = false,
+  premium = false,
   whatsappOnly = false,
   preloadDashboard = false,
 }: {
   children: GateChildren;
   relatorios?: boolean;
-  avancado?: boolean;
+  premium?: boolean;
   whatsappOnly?: boolean;
   preloadDashboard?: boolean;
 }) {
@@ -74,12 +74,12 @@ export default function AssinaturaGate({
   }
   if (erro || !state) return <p style={{ padding: 24 }}>{t("gate.error")}</p>;
   if (!state.AcessoAtivo && !erro) return <Navigate to={base + "/assinatura/planos"} replace />;
-  if ((relatorios && state.Plano !== "GRATIS" && !state.RelatoriosLiberados) || (avancado && state.Plano !== "AVANCADO" && state.Plano !== "GRATIS") || (whatsappOnly && state.Plano !== "AVANCADO"))
+  if ((relatorios && state.Plano !== "GRATIS" && !state.RelatoriosLiberados) || (premium && state.Plano !== "PREMIUM" && state.Plano !== "GRATIS") || (whatsappOnly && state.Plano !== "PREMIUM"))
     return <main style={{ padding: 32 }}>
-      <h1>{!state.AcessoAtivo ? t("gate.subscriptionNeeded") : (whatsappOnly || (avancado && state.Plano !== "AVANCADO" && state.Plano !== "GRATIS")) ? t("gate.advancedOnly") : t("gate.intermediateOnly")}</h1>
+      <h1>{!state.AcessoAtivo ? t("gate.subscriptionNeeded") : (whatsappOnly || (premium && state.Plano !== "PREMIUM" && state.Plano !== "GRATIS")) ? t("gate.premiumOnly") : t("gate.intermediateOnly")}</h1>
       <p>{!state.AcessoAtivo
         ? t("gate.trialEnded")
-        : (whatsappOnly || (avancado && state.Plano !== "AVANCADO" && state.Plano !== "GRATIS")) ? t("gate.analyticsOnly") : t("gate.reportsOnly")}</p>
+        : (whatsappOnly || (premium && state.Plano !== "PREMIUM" && state.Plano !== "GRATIS")) ? t("gate.analyticsOnly") : t("gate.reportsOnly")}</p>
       <Link to={base + "/assinatura"}>{t("gate.viewPlans")}</Link>
     </main>;
   if (preloadDashboard && initialAgenda && typeof children === "function") {

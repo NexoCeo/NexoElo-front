@@ -1,3 +1,4 @@
+import { planoPagoDaUrl } from "@/services/plano-assinatura";
 import { useLanguage } from "@/context/LanguageContext";
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -12,7 +13,7 @@ export function useLoginForm() {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
-  const selectedPlan = new URLSearchParams(location.search).get("plano");
+  const selectedPlan = planoPagoDaUrl(new URLSearchParams(location.search).get("plano"));
 
   const { setUsuario } = useUser();
   const { showNotification } = useNotification();
@@ -122,11 +123,11 @@ export function useLoginForm() {
       });
 
       const role = String(usuario?.Papel || "").toUpperCase();
-      const plan = selectedPlan && ["BASICO","INTERMEDIARIO","AVANCADO"].includes(selectedPlan) ? selectedPlan as "BASICO" | "INTERMEDIARIO" | "AVANCADO" : null;
+      const plan = selectedPlan && ["ESSENCIAL","INTERMEDIARIO","PREMIUM"].includes(selectedPlan) ? selectedPlan as "ESSENCIAL" | "INTERMEDIARIO" | "PREMIUM" : null;
       if (plan && (role === "AUTONOMO" || role === "EMPRESA") && usuario.Id > 0) {
         try {
           const subscription = await consultarAssinatura();
-          if (!["BASICO","INTERMEDIARIO","AVANCADO"].includes(subscription.Plano)) {
+          if (!["ESSENCIAL","INTERMEDIARIO","PREMIUM"].includes(subscription.Plano)) {
             await iniciarCheckout(usuario.Id, plan);
             return;
           }

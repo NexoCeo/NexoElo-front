@@ -153,7 +153,7 @@ export default function SharedRoleRoutes({
         <>
           <Route path="analise-dados" element={<Navigate to={location.pathname.startsWith("/empresa/") ? "/empresa/analise-dados/metricas" : "/autonomo/analise-dados/metricas"} replace />} />
           <Route path="analise-dados/metricas" element={<Navigate to="visao-geral" replace />} />
-          <Route path="analise-dados/metricas/:secao" element={<ProtectedRoute><AssinaturaGate avancado><AnaliseDados /></AssinaturaGate></ProtectedRoute>} />
+          <Route path="analise-dados/metricas/:secao" element={<ProtectedRoute><AssinaturaGate premium><AnaliseDados /></AssinaturaGate></ProtectedRoute>} />
         </>
       )}
 

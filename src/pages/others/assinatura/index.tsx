@@ -1,3 +1,4 @@
+import { planoPagoDaUrl } from "@/services/plano-assinatura";
 import { isAxiosError } from "axios";
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -16,25 +17,25 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
   const navigate = useNavigate();
   const location = useLocation();
   const internalPlans = !publicView && location.pathname.endsWith("/planos");
-  const requestedPlan = new URLSearchParams(location.search).get("plano");
-  const validRequestedPlan = requestedPlan && ["BASICO", "INTERMEDIARIO", "AVANCADO"].includes(requestedPlan) ? requestedPlan : null;
+  const requestedPlan = planoPagoDaUrl(new URLSearchParams(location.search).get("plano"));
+  const validRequestedPlan = requestedPlan && ["ESSENCIAL", "INTERMEDIARIO", "PREMIUM"].includes(requestedPlan) ? requestedPlan : null;
   const roleBase = location.pathname.startsWith("/empresa/") ? "/empresa" : "/autonomo";
   const { usuario } = useUser();
   const { lang, t } = useLanguage();
   const reais = new Intl.NumberFormat(lang === "pt" ? "pt-BR" : "en-US", { style: "currency", currency: "BRL" });
-  const nomes: Record<string,string> = { GRATIS:t("subscription.free"), BASICO:t("subscription.basic"), INTERMEDIARIO:t("subscription.intermediate"), AVANCADO:t("subscription.advanced"), SEM_PLANO:t("subscription.noPlan") };
+  const nomes: Record<string,string> = { GRATIS:t("subscription.free"), ESSENCIAL:t("subscription.essential"), INTERMEDIARIO:t("subscription.intermediate"), PREMIUM:t("subscription.premium"), SEM_PLANO:t("subscription.noPlan") };
   const { showNotification } = useNotification();
   const texto = (pt: string, en: string) => lang === "pt" ? pt : en;
   const [assinatura, setAssinatura] = useState<AssinaturaAtual | null>(null);
   const [loading, setLoading] = useState(true);
   const mostrarPlanos = publicView || internalPlans;
   const [pending, setPending] = useState("");
-  const [destino, setDestino] = useState<"BASICO" | "INTERMEDIARIO" | "AVANCADO" | null>(null);
+  const [destino, setDestino] = useState<"ESSENCIAL" | "INTERMEDIARIO" | "PREMIUM" | null>(null);
   const [recursos, setRecursos] = useState<RecursoPlano[]>([]);
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [carregandoRecursos, setCarregandoRecursos] = useState(false);
   const [editandoRecursos, setEditandoRecursos] = useState(false);
-  const [confirmacao, setConfirmacao] = useState<{ plano: "BASICO" | "INTERMEDIARIO" | "AVANCADO"; servicos?: number[]; profissionais?: number[] } | null>(null);
+  const [confirmacao, setConfirmacao] = useState<{ plano: "ESSENCIAL" | "INTERMEDIARIO" | "PREMIUM"; servicos?: number[]; profissionais?: number[] } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -63,10 +64,10 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
     } finally { setPending(""); }
   }
 
-  async function selecionarPlano(plano: "BASICO" | "INTERMEDIARIO" | "AVANCADO") {
+  async function selecionarPlano(plano: "ESSENCIAL" | "INTERMEDIARIO" | "PREMIUM") {
     if (!usuario?.Id || !assinatura) return;
     const jaAssinante = assinatura.AcessoAtivo &&
-      (assinatura.Plano === "BASICO" || assinatura.Plano === "INTERMEDIARIO" || assinatura.Plano === "AVANCADO");
+      (assinatura.Plano === "ESSENCIAL" || assinatura.Plano === "INTERMEDIARIO" || assinatura.Plano === "PREMIUM");
     if (!jaAssinante) {
       await executar(plano, () => iniciarCheckout(usuario.Id, plano));
       return;
@@ -74,7 +75,7 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
     setCarregandoRecursos(true);
     try {
       const itens = await listarRecursosPlano();
-      const limites = plano === "BASICO" ? [4, 2] : plano === "INTERMEDIARIO" ? [8, 4] : [Infinity, Infinity];
+      const limites = plano === "ESSENCIAL" ? [4, 2] : plano === "INTERMEDIARIO" ? [8, 4] : [Infinity, Infinity];
       const servicos = itens.filter(i => i.Tipo === "SERVICO");
       const profissionais = itens.filter(i => i.Tipo === "PROFISSIONAL");
       const excede = servicos.length > limites[0] || profissionais.length > limites[1];
@@ -93,7 +94,7 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
     } finally { setCarregandoRecursos(false); }
   }
 
-  async function confirmarTroca(plano: "BASICO" | "INTERMEDIARIO" | "AVANCADO", servicos?: number[], profissionais?: number[]) {
+  async function confirmarTroca(plano: "ESSENCIAL" | "INTERMEDIARIO" | "PREMIUM", servicos?: number[], profissionais?: number[]) {
     if (!usuario?.Id) return;
     if (editandoRecursos) {
       await executar("recursos", async () => {
@@ -135,7 +136,7 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
             <p className={styles.description}>{texto("Acompanhe seu acesso e gerencie o plano da sua conta.", "Review your access and manage your account plan.")}</p>
           </div>
           <div className={styles.managementActions}>
-            {(assinatura?.Plano === "BASICO" || assinatura?.Plano === "INTERMEDIARIO" || assinatura?.Plano === "AVANCADO") && (
+            {(assinatura?.Plano === "ESSENCIAL" || assinatura?.Plano === "INTERMEDIARIO" || assinatura?.Plano === "PREMIUM") && (
               <button className={styles.secondaryButton} type="button" disabled={Boolean(pending)}
                 onClick={() => usuario?.Id && executar("portal", () => abrirPortal(usuario.Id))}>
                 {texto("Gerenciar pagamentos", "Manage payments")}
@@ -182,33 +183,33 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
               </div>
               <p className={styles.price}>{reais.format(plano.valor)} <small>/{t("subscription.month")}</small></p>
               <p className={styles.description}>
-                {plano.id === "BASICO" ? t("subscription.basicDesc") :
+                {plano.id === "ESSENCIAL" ? t("subscription.essentialDesc") :
                  plano.id === "INTERMEDIARIO" ? t("subscription.intermediateDesc") :
-                 t("subscription.advancedDesc")}
+                 t("subscription.premiumDesc")}
               </p>
               <ul className={styles.features}>
-                <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> {plano.id === "AVANCADO" ? t("subscription.allServices") : `${plano.id === "BASICO" ? 4 : 8} ${t("subscription.services").toLowerCase()}`}</li>
-                <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /><span>{plano.id === "AVANCADO" ? t("subscription.allPros") : `${plano.id === "BASICO" ? 2 : 4} ${t("subscription.professionals")}`} <span className={styles.comingSoon}>{t("subscription.companyOnly")}</span></span></li>
+                <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> {plano.id === "PREMIUM" ? t("subscription.allServices") : `${plano.id === "ESSENCIAL" ? 4 : 8} ${t("subscription.services").toLowerCase()}`}</li>
+                <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /><span>{plano.id === "PREMIUM" ? t("subscription.allPros") : `${plano.id === "ESSENCIAL" ? 2 : 4} ${t("subscription.professionals")}`} <span className={styles.comingSoon}>{t("subscription.companyOnly")}</span></span></li>
                 <li className={styles.feature}>
                   {plano.relatorios ? <FaCheck className={styles.featureIcon} aria-hidden="true" /> : <FaTimes className={styles.off} aria-hidden="true" />}
                   <span className={plano.relatorios ? "" : styles.off}>{plano.relatorios ? t("subscription.reports") : t("subscription.noReports")}</span>
                 </li>
                 <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> {t("subscription.agenda")}</li>
                 <li className={styles.feature}>
-                  {plano.id === "AVANCADO"
+                  {plano.id === "PREMIUM"
                     ? <FaCheck className={styles.featureIcon} aria-hidden="true" />
                     : <FaTimes className={styles.off} aria-hidden="true" />}
-                  <span className={plano.id === "AVANCADO" ? "" : styles.off}>
+                  <span className={plano.id === "PREMIUM" ? "" : styles.off}>
                     {t("subscription.metrics")}
                   </span>
                 </li>
                 <li className={styles.feature}>
-                  {plano.id === "AVANCADO"
+                  {plano.id === "PREMIUM"
                     ? <FaCheck className={styles.featureIcon} aria-hidden="true" />
                     : <FaTimes className={styles.off} aria-hidden="true" />}
-                  <span className={plano.id === "AVANCADO" ? "" : styles.off}>
+                  <span className={plano.id === "PREMIUM" ? "" : styles.off}>
                     {t("subscription.whatsappAutomation")}
-                    {plano.id === "AVANCADO" && <> <span className={styles.comingSoon}>{t("subscription.inDevelopment")}</span></>}
+                    {plano.id === "PREMIUM" && <> <span className={styles.comingSoon}>{t("subscription.inDevelopment")}</span></>}
                   </span>
                 </li>
               </ul>
@@ -226,8 +227,8 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
         </section>
       )}
       {destino && (() => {
-        const limiteServicos = destino === "BASICO" ? 4 : destino === "INTERMEDIARIO" ? 8 : Infinity;
-        const limiteProfissionais = destino === "BASICO" ? 2 : destino === "INTERMEDIARIO" ? 4 : Infinity;
+        const limiteServicos = destino === "ESSENCIAL" ? 4 : destino === "INTERMEDIARIO" ? 8 : Infinity;
+        const limiteProfissionais = destino === "ESSENCIAL" ? 2 : destino === "INTERMEDIARIO" ? 4 : Infinity;
         const servicos = recursos.filter(item => item.Tipo === "SERVICO");
         const profissionais = recursos.filter(item => item.Tipo === "PROFISSIONAL");
         const ids = (itens: RecursoPlano[]) => itens.filter(x=>selecionados.includes(`${x.Tipo}:${x.Id}`)).map(x=>x.Id);
