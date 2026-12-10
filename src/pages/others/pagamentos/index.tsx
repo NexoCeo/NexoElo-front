@@ -66,8 +66,8 @@ export default function ConfiguracaoPagamentos() {
         const dados = await consultarDadosCadastraisAsaas();
         if (active) setCadastro(dados);
       }
-    }).catch(() => {
-      if (active) showNotification({type:"error",title:"Configuração indisponível",message:"Não foi possível carregar as formas de pagamento."});
+    }).catch((error) => {
+      if (active) showNotification({type:"error",title:"Configuração indisponível",message:mensagemErro(error)});
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [showNotification]);
@@ -76,10 +76,10 @@ export default function ConfiguracaoPagamentos() {
     try {
       setSaving(true);
       await salvarModalidadePagamento(modo);
-      setConfig(prev => prev ? {...prev, Modalidade: modo} : prev);
+      await atualizarConta();
       showNotification({type:"success",title:"Pagamento configurado",message:"As opções foram atualizadas para os próximos agendamentos."});
-    } catch {
-      showNotification({type:"error",title:"Não foi possível salvar",message:"Para aceitar pagamento online, conecte primeiro sua conta Asaas e conclua a verificação."});
+    } catch(error) {
+      showNotification({type:"error",title:"Não foi possível salvar",message:mensagemErro(error)});
     } finally { setSaving(false); }
   }
 
@@ -107,8 +107,8 @@ export default function ConfiguracaoPagamentos() {
     setCriando(true);
     try {
       await conectarContaRecebedora(cadastro);
-      await atualizarConta();
-      showNotification({type:"success",title:"Conta Asaas criada",message:"Consulte a aprovação cadastral após a validação inicial."});
+      const data=await atualizarConta();
+      showNotification({type:"success",title:"Conta Asaas criada",message:data.ContaConectada?"Conta aprovada pelo Asaas. Você já pode habilitar os pagamentos online.":data.Diagnostico?.Mensagem || "Conta criada; aprovação ainda não confirmada."});
     } catch (error) {
       showNotification({type:"error",title:"Cadastro Asaas",message:mensagemErro(error)});
     } finally { setCriando(false); }
@@ -133,7 +133,12 @@ export default function ConfiguracaoPagamentos() {
           <h2>Recebimentos pelo Asaas</h2>
           <p>O dinheiro dos atendimentos online será direcionado à sua conta de recebimento, não à conta usada na assinatura do NexoElo.</p>
           <p className={styles.state}>{config?.ContaConectada ? "Conta recebedora aprovada pelo Asaas" :
-            config?.ContaAsaas ? "Conta cadastrada, aguardando aprovação" : "Nenhuma conta recebedora cadastrada"}</p>
+            config?.ContaAsaas ? "Conta cadastrada, aprovação ainda não confirmada" : "Nenhuma conta recebedora cadastrada"}</p>
+          {config?.ContaAsaas && !config.ContaConectada && config.Diagnostico && <div role="status" className={styles.cadastroAsaas}>
+            <p>{config.Diagnostico.Mensagem}</p>
+            {config.Diagnostico.Situacao && <small>Geral: {config.Diagnostico.Situacao.General || "—"} · Comercial: {config.Diagnostico.Situacao.CommercialInfo || "—"} · Bancário: {config.Diagnostico.Situacao.BankAccountInfo || "—"} · Documentação: {config.Diagnostico.Situacao.Documentation || "—"}</small>}
+            <small>{config.Diagnostico.Codigo}{config.Diagnostico.Etapa ? ` · ${config.Diagnostico.Etapa}` : ""}{config.Diagnostico.HttpAsaas ? ` · HTTP ${config.Diagnostico.HttpAsaas}` : ""}{config.Diagnostico.CodigoAsaas ? ` · ${config.Diagnostico.CodigoAsaas}` : ""}</small>
+          </div>}
           {config && !config.ContaAsaas && !cadastro && <div className={styles.cadastroAsaas}>
             <p>Não foi possível carregar seus dados cadastrais do banco.</p>
             <button type="button" className={styles.secondary} disabled={carregandoCadastro} onClick={()=>void recarregarCadastro()}>{carregandoCadastro?"Carregando...":"Tentar novamente"}</button>

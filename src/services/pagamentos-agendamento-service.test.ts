@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import api from "./api";
-import { calcularTotalOnline, consultarDadosCadastraisAsaas, salvarDadosCadastraisAsaas, conectarContaRecebedora, type CadastroAsaas, type ConfiguracaoPagamento } from "./pagamentos-agendamento-service";
+import { calcularTotalOnline, consultarMinhaConfiguracaoPagamento, consultarDadosCadastraisAsaas, salvarDadosCadastraisAsaas, conectarContaRecebedora, type CadastroAsaas, type ConfiguracaoPagamento } from "./pagamentos-agendamento-service";
 
 const config: ConfiguracaoPagamento = {
   Modalidade: "AMBOS", OnlineDisponivel: true, ContaConectada: true,
@@ -49,3 +49,12 @@ describe("dados cadastrais do Asaas", () => {
     expect(api.post).toHaveBeenCalledWith("/pagamentos-agendamento/conectar-asaas", cadastro);
   });
 });
+
+  describe("sincronização Asaas", () => {
+    it("sincroniza automaticamente a conta e preserva o diagnóstico retornado pelo backend", async () => {
+      const data = {...config, ContaConectada:false, OnlineDisponivel:false, Diagnostico:{Codigo:"ASAAS_HTTP",Mensagem:"Chave API recusada",HttpAsaas:401}};
+      vi.mocked(api.post).mockResolvedValueOnce({data});
+      expect(await consultarMinhaConfiguracaoPagamento()).toEqual(data);
+      expect(api.post).toHaveBeenCalledWith("/pagamentos-agendamento/minha-configuracao");
+    });
+  });

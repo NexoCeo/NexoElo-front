@@ -7,6 +7,7 @@ export type ConfiguracaoPagamento = {
   OnlineDisponivel: boolean;
   ContaConectada: boolean;
   ContaAsaas?: string | null;
+  Diagnostico?: { Codigo: string; Mensagem: string; Etapa?: string; HttpAsaas?: number; CodigoAsaas?: string; Situacao?: { General?: string; CommercialInfo?: string; BankAccountInfo?: string; Documentation?: string } } | null;
   TarifaCartaoBps?: number;
   TarifaCartaoFixaCentavos?: number;
   TarifaPixCentavos?: number;
@@ -39,7 +40,7 @@ export async function consultarPagamentoPublico(recebedorId: number) {
   return data;
 }
 export async function consultarMinhaConfiguracaoPagamento() {
-  const { data } = await api.get<ConfiguracaoPagamento>("/pagamentos-agendamento/minha-configuracao");
+  const { data } = await api.post<ConfiguracaoPagamento>("/pagamentos-agendamento/minha-configuracao");
   return data;
 }
 export async function salvarModalidadePagamento(modalidade: ModalidadePagamento) {
