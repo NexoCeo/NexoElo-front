@@ -4,12 +4,12 @@ import { formatEmailDisplay, formatPersonName } from "@/context/UserContext";
 import {
   conectarContaRecebedora, consultarMinhaConfiguracaoPagamento, consultarDocumentosAsaas,
   consultarDadosCadastraisAsaas, salvarDadosCadastraisAsaas,
-  salvarModalidadePagamento, type ConfiguracaoPagamento,
+  salvarModalidadePagamento, consultarRepassesAsaas, configurarRepassesAsaas, type RepasseAsaas, type ConfiguracaoPagamento,
   type ModalidadePagamento, type CadastroAsaas, type DocumentoAsaas
 } from "@/services/pagamentos-agendamento-service";
 import styles from "./style.module.css";
 import ConfigBlock, { ConfigBlocksSkeleton } from "@/components/config-block";
-import { FaWallet, FaCreditCard } from "react-icons/fa";
+import { FaWallet, FaCreditCard, FaExchangeAlt } from "react-icons/fa";
 
 const MODALIDADES: { value: ModalidadePagamento; title: string; description: string }[] = [
   { value: "PRESENCIAL", title: "Pagamento presencial", description: "O cliente paga no estabelecimento após o atendimento." },
@@ -37,8 +37,32 @@ export default function ConfiguracaoPagamentos() {
     setConfig(data); setModo(data.Modalidade);
     return data;
   }
-  const [expanded, setExpanded] = useState<"asaas" | "modalidade" | null>(null);
-  const toggle = (key: "asaas" | "modalidade") => setExpanded(current => current === key ? null : key);
+  const [expanded, setExpanded] = useState<"asaas" | "modalidade" | "repasses" | null>(null);
+  const [repasse,setRepasse] = useState<RepasseAsaas|null>(null);
+  const [repasseErro,setRepasseErro] = useState(false);
+  const [repasseBusy,setRepasseBusy] = useState(false);
+  const [autorizou,setAutorizou] = useState(false);
+  const toggle = (key: "asaas" | "modalidade" | "repasses") => setExpanded(current => current === key ? null : key);
+  useEffect(() => {
+    if (expanded !== "repasses" || !config?.ContaAsaas) return;
+    let active = true;
+    const atualizar = async () => {
+      try { const dados = await consultarRepassesAsaas(); if (active) {setRepasse(dados);setRepasseErro(false);} }
+      catch { if(active)setRepasseErro(true); }
+    };
+    void atualizar();
+    const timer=window.setInterval(()=>void atualizar(),30000);
+    return ()=>{active=false;window.clearInterval(timer);};
+  },[expanded,config?.ContaAsaas]);
+  async function salvarRepasse(ativo:boolean) {
+    if(repasseBusy || (ativo && !autorizou))return;
+    setRepasseBusy(true);
+    try {setRepasse(await configurarRepassesAsaas(ativo,autorizou));setAutorizou(false);
+      showNotification({type:"success",title:"Repasses",message:ativo?"Repasse automático autorizado.":"Repasse automático desativado."});}
+    catch(error){showNotification({type:"error",title:"Repasses",message:mensagemErro(error)});}
+    finally{setRepasseBusy(false);}
+  }
+  const moeda=(valor:number)=>valor.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 
   useEffect(() => {
     let active = true;
@@ -114,9 +138,9 @@ export default function ConfiguracaoPagamentos() {
 
   return (
     <main className={styles.page}>
-      {loading ? <ConfigBlocksSkeleton count={2} label="Carregando formas de pagamento"/> : <>
+      {loading ? <ConfigBlocksSkeleton count={3} label="Carregando formas de pagamento"/> : <>
         <ConfigBlock title="Recebimentos pelo Asaas" icon={<FaWallet aria-hidden="true"/>} open={expanded==="asaas"} onToggle={()=>toggle("asaas")} disabled={criando||salvandoCadastro||consultando||saving} bodyClassName={styles.panel}>
-          <p>O dinheiro dos atendimentos online será direcionado à sua conta de recebimento, não à conta usada na assinatura do NexoElo.</p>
+          <p>O Asaas processa os pagamentos na sua conta de recebimento. Quando o repasse automático estiver habilitado, o saldo disponível poderá ser transferido para sua chave Pix CPF/CNPJ em outra instituição.</p>
           <p className={styles.state}>{config?.ContaConectada ? "Conta recebedora aprovada pelo Asaas" :
             config?.ContaAsaas ? "Conta cadastrada, aprovação ainda não confirmada" : "Nenhuma conta recebedora cadastrada"}</p>
           {config?.ContaAsaas && !config.ContaConectada && config.Diagnostico && <div role="status" className={styles.cadastroAsaas}>
@@ -161,7 +185,7 @@ export default function ConfiguracaoPagamentos() {
           </div>}
         </ConfigBlock>
         <ConfigBlock title="Quais pagamentos deseja aceitar?" icon={<FaCreditCard aria-hidden="true"/>} open={expanded==="modalidade"} onToggle={()=>toggle("modalidade")} disabled={saving||consultando||criando||salvandoCadastro} bodyClassName={styles.panel}>
-          <p>Defina como seus clientes poderão pagar pelos agendamentos. A assinatura do NexoElo não é afetada.</p>
+          <p>Defina como seus clientes poderão pagar pelos agendamentos. O cliente final verá o valor do serviço, a tarifa estimada de processamento Asaas e o total antes de pagar. A assinatura do NexoElo não é afetada.</p>
           <div className={styles.options}>
             {MODALIDADES.map(item => (
               <label key={item.value} className={styles.option}>
@@ -175,6 +199,25 @@ export default function ConfiguracaoPagamentos() {
           </div>
           <button type="button" className={styles.primary} disabled={saving || consultando || !config || modo === config.Modalidade}
             onClick={() => void salvar()}>{saving ? "Salvando..." : "Salvar configuração"}</button>
+        </ConfigBlock>
+        <ConfigBlock title="Saldo e repasses automáticos" icon={<FaExchangeAlt aria-hidden="true"/>} open={expanded==="repasses"} onToggle={()=>toggle("repasses")} disabled={repasseBusy||criando||salvandoCadastro||consultando||saving} bodyClassName={styles.panel}>
+          {!config?.ContaAsaas ? <p>Conclua o cadastro de recebimentos para consultar seu saldo.</p> :
+            repasseErro ? <p>Não foi possível consultar os repasses. Tente novamente.</p> :
+            !repasse ? <p>Consultando saldo e repasses...</p> : <>
+            <p>Saldo disponível: <strong>{repasse.Saldo==null?"Indisponível":moeda(repasse.Saldo)}</strong></p>
+            <p>Destino: chave Pix {repasse.TipoChave} {repasse.ChaveMascarada}. Cadastre essa chave em uma conta bancária de sua titularidade antes de ativar.</p>
+            <p>O repasse é diário, até o limite habilitado pela plataforma, após a liberação do saldo pelo Asaas.</p>
+            {repasse.UltimoStatus && <p>Último repasse: <strong>{repasse.UltimoStatus}</strong>{repasse.UltimoValor!=null?" · "+moeda(repasse.UltimoValor):""}</p>}
+            {repasse.UltimoStatus==="INCERTO" && <p>Repasse em conciliação. Novos repasses foram bloqueados para evitar duplicidade.</p>}
+            {!repasse.Habilitado && <p>A habilitação operacional do repasse automático ainda está pendente.</p>}
+            {repasse.Elegivel===false && <p>Repasses automáticos para MEI dependem de autorização específica do Asaas.</p>}
+            {repasse.Ativo ? <button type="button" className={styles.secondary} disabled={repasseBusy} onClick={()=>void salvarRepasse(false)}>Desativar repasses automáticos</button> :
+              <>
+                <label className={styles.option}><input type="checkbox" checked={autorizou} disabled={!repasse.Habilitado||!repasse.Elegivel||!config.ContaConectada||repasseBusy} onChange={e=>setAutorizou(e.target.checked)}/>
+                  <span>Autorizo o repasse automático do saldo disponível da minha subconta para a chave Pix do meu CPF/CNPJ.</span></label>
+                <button type="button" className={styles.primary} disabled={!repasse.Habilitado||!repasse.Elegivel||!config.ContaConectada||!autorizou||repasseBusy} onClick={()=>void salvarRepasse(true)}>Ativar repasses automáticos</button>
+              </>}
+            </>}
         </ConfigBlock>
       </>}
     </main>

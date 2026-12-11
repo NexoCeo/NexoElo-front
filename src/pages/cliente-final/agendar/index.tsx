@@ -760,7 +760,7 @@ export default function ClienteFinalAgendar() {
     }
 
     if (!configPagamento || loadingPagamento ||
-        (metodoPagamento === "ONLINE" && !configPagamento.OnlineDisponivel) ||
+        (metodoPagamento === "ONLINE" && (!configPagamento.OnlineDisponivel || !totalOnline)) ||
         (metodoPagamento === "PRESENCIAL" && configPagamento.Modalidade === "ONLINE")) {
       showNotification({type:"warning",title:"Selecione a forma de pagamento",message:"Esta modalidade não está disponível para o estabelecimento."});
       return;
@@ -784,11 +784,14 @@ export default function ClienteFinalAgendar() {
       try {
         if (!Number.isInteger(idCriado) || idCriado <= 0) throw new Error("ID do agendamento indisponível.");
         if (metodoPagamento === "ONLINE") {
-          await iniciarPagamentoOnline(idCriado, meioOnline);
+          await iniciarPagamentoOnline(idCriado, meioOnline, totalOnline!.total);
           return;
         }
         await registrarPagamentoPresencial(idCriado);
-      } catch {
+      } catch (paymentError) {
+        if (isAxiosError<ApiError>(paymentError) && typeof paymentError.response?.data === "object" && paymentError.response?.data && "codigo" in paymentError.response.data && paymentError.response.data.codigo === "TOTAL_ALTERADO") {
+          showNotification({type:"warning",title:"Valor atualizado",message:getApiError(paymentError.response.data)});
+        }
         showNotification({
           type:"warning", title:"Agendamento criado",
           message:"A reserva foi feita, mas não foi possível registrar o pagamento. Consulte seu histórico para continuar."
@@ -1292,8 +1295,10 @@ export default function ClienteFinalAgendar() {
                       </div>}
                       {metodoPagamento === "ONLINE" && totalOnline && (
                         <div className={styles.confirmationPaymentBreakdown}>
-                          <span>Serviços <strong>{formatCurrency(totalValor)}</strong></span>
-                          <span>Taxa de pagamento online <strong>{formatCurrency(totalOnline.tarifa)}</strong></span>
+                          <span>Valor do agendamento <strong>{formatCurrency(totalOnline.valorServico)}</strong></span>
+                          <span>Tarifa de processamento Asaas (estimada) <strong>{formatCurrency(totalOnline.tarifa)}</strong></span>
+                          <span>Total a pagar <strong>{formatCurrency(totalOnline.total)}</strong></span>
+                          <small>O total inclui a tarifa do meio selecionado. Nenhum valor adicional será cobrado pelo NexoElo neste pagamento.</small>
                         </div>
                       )}
                     </fieldset>

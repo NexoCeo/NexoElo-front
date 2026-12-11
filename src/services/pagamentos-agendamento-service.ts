@@ -69,8 +69,8 @@ export async function consultarDocumentosAsaas() {
 export async function registrarPagamentoPresencial(agendamentoId: number) {
   await api.post(`/pagamentos-agendamento/agendamento/${agendamentoId}/presencial`);
 }
-export async function iniciarPagamentoOnline(agendamentoId: number, meio?: MeioOnline) {
-  const { data } = await api.post<{url: string}>(`/pagamentos-agendamento/agendamento/${agendamentoId}/checkout`, meio ? { Meio: meio } : {});
+export async function iniciarPagamentoOnline(agendamentoId: number, meio?: MeioOnline, totalEsperado?: number) {
+  const { data } = await api.post<{url: string}>(`/pagamentos-agendamento/agendamento/${agendamentoId}/checkout`, { ...(meio ? { Meio: meio } : {}), ...(totalEsperado !== undefined ? {TotalEsperadoCentavos: Math.round(totalEsperado * 100)} : {}) });
   if (!data.url) throw new Error("O Asaas não retornou uma página de pagamento.");
   window.location.assign(data.url);
 }
@@ -96,4 +96,18 @@ export async function listarPagamentosPresenciaisPendentes() {
 }
 export async function confirmarRecebimentoPresencial(agendamentoId: number) {
   await api.patch(`/pagamentos-agendamento/agendamento/${agendamentoId}/confirmar-presencial`);
+}
+
+export type RepasseAsaas = {
+  Habilitado: boolean; ContaDisponivel: boolean; Ativo: boolean; Elegivel?: boolean;
+  Saldo?: number | null; TipoChave?: string; ChaveMascarada?: string;
+  UltimoStatus?: string | null; UltimoValor?: number | null;
+};
+export async function consultarRepassesAsaas() {
+  const {data} = await api.get<RepasseAsaas>("/pagamentos-agendamento/repasses");
+  return data;
+}
+export async function configurarRepassesAsaas(ativo: boolean, autorizou: boolean) {
+  const {data} = await api.put<RepasseAsaas>("/pagamentos-agendamento/repasses",{Ativo:ativo,Autorizou:autorizou});
+  return data;
 }
