@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNotification } from "@/context/NotificationContext";
 import { useUser } from "@/context/UserContext";
 import { useTheme } from "@/context/ThemeContext";
-import { conectarContaRecebedora, consultarMinhaConfiguracaoPagamento, salvarModalidadePagamento, continuarCadastroSeguroStripe,
+import { conectarContaRecebedora, consultarMinhaConfiguracaoPagamento, salvarModalidadePagamento, continuarCadastroSeguroStripe, habilitarPixStripe,
   type ConfiguracaoPagamento, type ModalidadePagamento } from "@/services/pagamentos-agendamento-service";
 import ConfigBlock, { ConfigBlocksSkeleton } from "@/components/config-block";
 import { FaWallet, FaCreditCard, FaExchangeAlt, FaIdCard, FaCheckCircle, FaExclamationCircle, FaClock, FaSyncAlt } from "react-icons/fa";
@@ -36,6 +36,8 @@ export default function ConfiguracaoPagamentos(){
   const [embedErro,setEmbedErro]=useState(false);
   const [retry,setRetry]=useState(0);
   const [atualizando,setAtualizando]=useState(false);
+  const [solicitandoPix,setSolicitandoPix]=useState(false);
+  const [erroPix,setErroPix]=useState<string|null>(null);
   const [falhaConsulta,setFalhaConsulta]=useState(false);
   const [verFormulario,setVerFormulario]=useState(false);
   const [formularioTipo,setFormularioTipo]=useState<"account-onboarding"|"account-management">("account-onboarding");
@@ -87,6 +89,17 @@ export default function ConfiguracaoPagamentos(){
     try{await continuarCadastroSeguroStripe();}
     catch(e){showNotification({type:"error",title:"Cadastro seguro Stripe",message:mensagem(e)});setAbrindoCadastroSeguro(false);}
   }
+  async function solicitarPix(){
+    if(solicitandoPix||!config?.ContaStripe)return;
+    setSolicitandoPix(true);setErroPix(null);
+    try{
+      const data=await habilitarPixStripe();
+      setConfig(data.Configuracao);setFalhaConsulta(false);
+      const ativo=data.Configuracao.PixDisponivel;
+      showNotification({type:ativo?"success":"warning",title:"Pix Stripe",message:ativo?"Pix liberado. Seus clientes já podem escolher essa forma de pagamento quando o pagamento online estiver ativo.":data.PixEstado==="ACAO_NECESSARIA"?"A Stripe solicitou uma ação adicional. Confira a situação do Pix e as pendências.":"Situação do Pix consultada. A liberação depende da confirmação da Stripe."});
+    }catch(e){const texto=mensagem(e);setErroPix(texto);showNotification({type:"error",title:"Habilitar Pix",message:texto});}
+    finally{setSolicitandoPix(false);}
+  }
   async function atualizarSituacao(){
     if(atualizando)return;setAtualizando(true);
     try{const data=await atualizar();showNotification({type:data.ContaConectada?"success":"warning",title:"Situação Stripe",message:data.ContaConectada?"Recebimentos habilitados.":"Situação cadastral consultada. Confira as orientações abaixo."});}
@@ -106,6 +119,7 @@ export default function ConfiguracaoPagamentos(){
     PENDENTE:{titulo:"Cadastro ainda não concluído",texto:"Clique em Revisar pendências e complete os campos solicitados pela Stripe.",tom:"warning"}
   };
   const resumo=estados[estado]??estados.PENDENTE;
+  const pixEstado=situacao?.PixEstado??(situacao?.PixAtivo?"ATIVO":"NAO_SOLICITADO");
   const precisaRevisar=!config?.ContaConectada||estado==="ACAO_NECESSARIA"||estado==="RESTRITA";
   const embedded=(name:Parameters<typeof StripeEmbedded>[0]["name"])=>instance?<StripeEmbedded instance={instance} name={name} onExit={()=>{setVerFormulario(false);void atualizar().catch(()=>{});}}/>:embedErro?<div><p>Os componentes da Stripe não estão disponíveis neste momento.</p><button type="button" className={styles.secondary} onClick={()=>setRetry(v=>v+1)}>Tentar novamente</button></div>:<p>Carregando interface da Stripe...</p>;
   return <main className={styles.page}>
@@ -118,8 +132,15 @@ export default function ConfiguracaoPagamentos(){
           {situacao?.RequisitosConsultados&&situacao.PendenciasTitular>0&&<p><strong>{situacao.PendenciasTitular} requisito(s) aguardando sua ação.</strong> A lista exata está no formulário seguro da Stripe.</p>}
           {situacao?.RequisitosConsultados&&situacao.EmVerificacao>0&&<p>{situacao.EmVerificacao} requisito(s) em verificação.</p>}
           {config?.ContaStripe&&estado!=="CONSULTA_INDISPONIVEL"&&estado!=="CONFIGURACAO_INDISPONIVEL"&&<div className={styles.capabilities}>
-            {[[ "Cartão de crédito",situacao?.CartaoAtivo??config.CartaoDisponivel],["Pix",situacao?.PixAtivo??config.PixDisponivel],["Repasses bancários",situacao?.RepassesAtivos??config.ContaConectada]].map(([label,ok])=><div key={String(label)}><span>{label}</span><strong data-active={Boolean(ok)}>{ok?"Liberado":"Não liberado"}</strong></div>)}
+            <div><span>Cartão de crédito</span><strong data-active={Boolean(situacao?.CartaoAtivo??config.CartaoDisponivel)}>{(situacao?.CartaoAtivo??config.CartaoDisponivel)?"Liberado":"Não liberado"}</strong></div>
+            <div><span>Pix</span><strong data-active={pixEstado==="ATIVO"}>{pixEstado==="ATIVO"?"Liberado":pixEstado==="EM_ANALISE"?"Em análise":pixEstado==="ACAO_NECESSARIA"?"Ação necessária":pixEstado==="CONSULTA_INDISPONIVEL"?"Consulta indisponível":"Não liberado"}</strong>
+              {(pixEstado==="NAO_SOLICITADO"||pixEstado==="CONSULTA_INDISPONIVEL")&&<button className={styles.secondary} type="button" disabled={solicitandoPix||busy} onClick={()=>void solicitarPix()}>{solicitandoPix?"Solicitando...":"Habilitar Pix"}</button>}
+              {pixEstado==="ACAO_NECESSARIA"&&<small>Confira as notificações da Stripe e as formas de pagamento da conta conectada.</small>}
+              {pixEstado==="EM_ANALISE"&&<small>Aguardando liberação pela Stripe.</small>}
+            </div>
+            <div><span>Repasses bancários</span><strong data-active={Boolean(situacao?.RepassesAtivos??config.ContaConectada)}>{(situacao?.RepassesAtivos??config.ContaConectada)?"Liberado":"Não liberado"}</strong></div>
           </div>}
+          {erroPix&&<p role="alert" className={styles.pixError}>{erroPix}</p>}
         </section>
         {!config?.ContaStripe&&config&&<div className={styles.options}>
           <p>Utilizaremos os dados já cadastrados no seu perfil e verificaremos se existe uma conta Stripe anteriormente vinculada. Complete somente o que a Stripe solicitar.</p>

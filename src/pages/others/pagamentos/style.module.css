@@ -30,3 +30,5 @@
 .contingencia{display:grid;gap:7px;padding:12px;border:1px solid var(--theme-bottom);border-radius:8px;background:var(--theme-surface-muted)}
 .contingencia>button{justify-self:start}
 @media(max-width:480px){.contingencia>button{width:100%}}
+
+.capabilities>div button{margin-top:5px;justify-self:start;padding:6px 10px;max-width:100%;white-space:normal}.capabilities>div small{font-size:11px;line-height:1.4;color:var(--theme-text-muted)}.pixError{color:var(--theme-error-text,#dc2626)}

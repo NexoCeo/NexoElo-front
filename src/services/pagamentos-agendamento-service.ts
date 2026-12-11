@@ -4,6 +4,7 @@ export type ModalidadePagamento = "PRESENCIAL" | "ONLINE" | "AMBOS";
 export type StripeConnectSituacao = {
   Estado: "NAO_CADASTRADA" | "CONFIGURACAO_INDISPONIVEL" | "CONSULTA_INDISPONIVEL" | "ACAO_NECESSARIA" | "EM_ANALISE" | "HABILITADA" | "RESTRITA" | "PENDENTE";
   CartaoAtivo:boolean; PixAtivo:boolean; RepassesAtivos:boolean;
+  PixEstado?: "ATIVO"|"NAO_SOLICITADO"|"EM_ANALISE"|"ACAO_NECESSARIA"|"CONSULTA_INDISPONIVEL";
   PendenciasTitular:number; EmVerificacao:number; RequisitosConsultados:boolean;
 };
 export type ConfiguracaoPagamento = {
@@ -54,6 +55,10 @@ export async function consultarPagamentoPublico(recebedorId: number) {
 }
 export async function consultarMinhaConfiguracaoPagamento() {
   const { data } = await api.get<ConfiguracaoPagamento>("/pagamentos-agendamento/minha-configuracao");
+  return data;
+}
+export async function habilitarPixStripe() {
+  const {data}=await api.post<{Configuracao:ConfiguracaoPagamento;PixEstado:string}>("/pagamentos-agendamento/habilitar-pix");
   return data;
 }
 export async function salvarModalidadePagamento(modalidade: ModalidadePagamento): Promise<ConfiguracaoPagamento> {

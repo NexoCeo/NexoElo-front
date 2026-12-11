@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import api from "./api";
-import { validarLinkOnboardingStripe, calcularTotalOnline, consultarMinhaConfiguracaoPagamento, salvarModalidadePagamento, criarSessaoStripeConnect, conectarContaRecebedora, type ConfiguracaoPagamento } from "./pagamentos-agendamento-service";
+import { habilitarPixStripe, validarLinkOnboardingStripe, calcularTotalOnline, consultarMinhaConfiguracaoPagamento, salvarModalidadePagamento, criarSessaoStripeConnect, conectarContaRecebedora, type ConfiguracaoPagamento } from "./pagamentos-agendamento-service";
 
 const config: ConfiguracaoPagamento = {
   Modalidade: "AMBOS", OnlineDisponivel: true, ContaConectada: true,
@@ -80,5 +80,14 @@ describe("links oficiais de onboarding Stripe", () => {
   });
   it.each(["http://accounts.stripe.com/r/teste","https://connect.stripe.com.evil.example/setup","https://accounts.stripe.com@evil.example/r/teste","https://user@connect.stripe.com/setup","https://connect.stripe.com:8443/setup"])("bloqueia %s", link => {
     expect(() => validarLinkOnboardingStripe(link)).toThrow();
+  });
+});
+
+describe("solicitação de Pix",()=>{
+  it("solicita apenas para a conta do prestador autenticado",async()=>{
+    const resultado={Configuracao:{Modalidade:"AMBOS",OnlineDisponivel:true,ContaConectada:true,PixDisponivel:false},PixEstado:"EM_ANALISE"};
+    vi.mocked(api.post).mockResolvedValueOnce({data:resultado});
+    expect(await habilitarPixStripe()).toEqual(resultado);
+    expect(api.post).toHaveBeenCalledWith("/pagamentos-agendamento/habilitar-pix");
   });
 });
