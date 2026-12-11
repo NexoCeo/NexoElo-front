@@ -79,7 +79,8 @@ describe("Perfil", () => {
     mocks.obterPerfilUsuario.mockResolvedValue(mocks.usuario);
     mocks.atualizarPerfilUsuario.mockResolvedValue({
       ...mocks.usuario,
-      Nome: "Empresa Renovada",
+      Nome: "Empresa Teste Ltda",
+      NomeFantasia: "Empresa Renovada",
       Email: "renovada@mail.com",
     });
   });
@@ -116,7 +117,7 @@ describe("Perfil", () => {
       });
     });
     expect(mocks.setUsuario).toHaveBeenLastCalledWith(
-      expect.objectContaining({ Nome: "Empresa Renovada", Email: "renovada@mail.com" }),
+      expect.objectContaining({ Nome: "Empresa Teste Ltda", NomeFantasia: "Empresa Renovada", Email: "renovada@mail.com" }),
     );
     // A confirmação pertence ao toast global, não à página de perfil.
     const toast = await screen.findByRole("status");
@@ -182,7 +183,7 @@ describe("Perfil", () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Salvar alterações" }));
 
       await waitFor(() => expect(mocks.atualizarPerfilUsuario).toHaveBeenCalledWith(7, {
-        Nome: "Empresa Teste",
+        Nome: papel === "EMPRESA" ? "Empresa Teste Ltda" : "Empresa Teste",
         Email: "empresa@mail.com",
         Telefone: "27999999999",
         FotoPerfil: expect.objectContaining({ name: "perfil-recortada.webp", type: "image/webp" }),
