@@ -1,4 +1,6 @@
 import styles from "./style.module.css";
+import planStyles from "@/pages/others/assinatura/style.module.css";
+import { planoPagoDaUrl } from "@/services/plano-assinatura";
 
 type LoadingStateProps = {
   label?: string;
@@ -115,6 +117,51 @@ function SkeletonToolbar({ options = true }: { options?: boolean }) {
     {options && <div className={styles.skPills}>{[0,1,2,3].map(i => <span key={i} />)}</div>}
   </div>;
 }
+function PlanPlaceholder({ width = "100%", height = "13px", rounded = false }: { width?: string; height?: string; rounded?: boolean }) {
+  return <span aria-hidden="true" className={styles.bar} style={{ width, height, flexShrink: 0, borderRadius: rounded ? "999px" : undefined }} />;
+}
+
+function SubscriptionPlansSkeleton({ label }: { label: string }) {
+  const requestedPlan = typeof window !== "undefined" && planoPagoDaUrl(new URLSearchParams(window.location.search).get("plano"));
+  return <div className={`${planStyles.page} ${planStyles.internalPage}`} role="status" aria-live="polite" aria-label={label} aria-busy="true">
+    <span className={styles.srOnly}>{label}</span>
+    <section className={planStyles.plansSection} aria-hidden="true">
+      <div className={planStyles.publicHeading}>
+        <div>
+          <h1 className={planStyles.skeletonHeadingLine}><PlanPlaceholder width="min(100%, 520px)" height="0.72lh" /></h1>
+          <p className={planStyles.skeletonHeadingLine}><PlanPlaceholder width="min(90%, 400px)" height="0.65lh" /></p>
+          <p className={`${planStyles.skeletonHeadingLine} ${planStyles.skeletonBillingLine}`}><PlanPlaceholder width="200px" height="0.68lh" /></p>
+        </div>
+      </div>
+      {requestedPlan && <p className={`${planStyles.description} ${planStyles.requestedPlanNote}`}><PlanPlaceholder width="75%" height="1lh" /></p>}
+      <div className={planStyles.grid}>
+        {[5, 8, 9].map((count, index) => <article key={index} className={`${planStyles.card} ${[planStyles.essential, planStyles.featured, planStyles.premium][index]}`}>
+          <div className={planStyles.cardTop}>
+            <div className={planStyles.planTagSlot}>{index > 0 && <PlanPlaceholder width="90px" height="18px" rounded />}</div>
+            <div className={planStyles.planIdentity}>
+              <PlanPlaceholder width="24px" height="24px" />
+              <PlanPlaceholder width={index === 1 ? "110px" : "78px"} height="17px" />
+            </div>
+          </div>
+          <p className={planStyles.description}><PlanPlaceholder width={index === 2 ? "80%" : "58%"} /></p>
+          <div className={`${planStyles.price} ${planStyles.skeletonPrice}`}><PlanPlaceholder width="145px" height="30px" /><PlanPlaceholder width="34px" height="12px" /></div>
+          <ul className={planStyles.features}>
+            {Array.from({ length: count }, (_, row) => <li key={row} className={planStyles.feature}>
+              <span className={planStyles.skeletonFeatureIcon}><PlanPlaceholder width="13px" height="13px" /></span>
+              <div className={`${planStyles.skeletonFeatureLine} ${index > 0 && row === 2 ? planStyles.skeletonFeatureDouble : ""}`}>
+                <PlanPlaceholder width={["48%", "82%", "72%", "65%", "60%"][row % 5]} height="12px" />
+                {index > 0 && row === 2 && <PlanPlaceholder width="38%" height="12px" />}
+              </div>
+            </li>)}
+          </ul>
+          <div className={`${planStyles.button} ${planStyles.skeletonButton}`}><PlanPlaceholder height="24px" /></div>
+        </article>)}
+      </div>
+      <div className={planStyles.note}><PlanPlaceholder width="92%" height="1lh" /></div>
+    </section>
+  </div>;
+}
+
 function ContextualSkeleton({ kind, embedded }: { kind: Variant; embedded: boolean }) {
   if (kind === "dashboard-empty") return (
     <div className={styles.skDashboardEmpty} aria-hidden="true">
@@ -164,15 +211,9 @@ function ContextualSkeleton({ kind, embedded }: { kind: Variant; embedded: boole
   </div>;
 
   if (kind === "subscription") {
-    const showPlans = typeof window !== "undefined" && window.location.pathname.endsWith("/planos");
     return <div className={styles.skPage}>
       <SkeletonHeader action />
-      {showPlans
-        ? <div className={styles.skPlans}>{[0,1,2].map(i => <div className={styles.skPlan} key={i}>
-            <Bar width="55%" /><Bar width="68%" />{[0,1,2,3,4].map(j => <Bar width={j%2?"85%":"70%"} key={j} />)}
-            <span className={styles.skAction} />
-          </div>)}</div>
-        : <div className={styles.skStats}><SkeletonStat index={0} /><SkeletonStat index={1} /><SkeletonStat index={2} /></div>}
+      <div className={styles.skStats}><SkeletonStat index={0} /><SkeletonStat index={1} /><SkeletonStat index={2} /></div>
     </div>;
   }
 
@@ -215,6 +256,9 @@ function ContextualSkeleton({ kind, embedded }: { kind: Variant; embedded: boole
 
 export default function LoadingState({ label = "Carregando", compact = false, dense = false, embedded = false, variant }: LoadingStateProps) {
   const kind = variant ?? inferVariant();
+  if (!compact && !embedded && kind === "subscription" && typeof window !== "undefined" && /\/assinatura\/planos\/?$/i.test(window.location.pathname)) {
+    return <SubscriptionPlansSkeleton label={label} />;
+  }
   return (
     <div className={`${styles.loading} ${compact ? styles.compact : ""} ${dense ? styles.dense : ""} ${embedded ? styles.embedded : ""}`} data-loading-scroll-lock="true" role="status" aria-live="polite" aria-label={label} aria-busy="true">
       <span className={styles.srOnly}>{label}</span>
