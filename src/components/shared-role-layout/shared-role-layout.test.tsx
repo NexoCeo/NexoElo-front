@@ -6,6 +6,13 @@ import layoutStyles from "./style.module.css";
 import sidebarStyles from "@/components/sidebar/style.module.css";
 
 const toggleThemeMock = vi.hoisted(() => vi.fn());
+const planoMock = vi.hoisted(() => ({ plano: "PREMIUM", papel: "EMPRESA" }));
+vi.mock("@/services/assinatura-service", () => ({
+  ASSINATURA_ATUALIZADA: "nexoelo:assinatura-atualizada",
+  consultarAssinatura: async () => ({
+    Plano: planoMock.plano, AcessoAtivo: true, RelatoriosLiberados: true,
+  }),
+}));
 
 vi.mock("@/context/ThemeContext", () => ({
   useTheme: () => ({
@@ -30,7 +37,7 @@ vi.mock("@/context/UserContext", () => ({
       Id: 7,
       Nome: "Empresa Teste",
       Email: "empresa@teste.com",
-      Papel: "EMPRESA",
+      Papel: planoMock.papel,
       FotoPerfil: "",
     },
   }),
@@ -60,6 +67,8 @@ function renderLayout(path = "/empresa/agenda") {
 describe("SharedRoleLayout", () => {
   beforeEach(() => {
     toggleThemeMock.mockReset();
+    planoMock.plano = "PREMIUM";
+    planoMock.papel = "EMPRESA";
   });
 
   it.each(["/empresa/assinatura/planos", "/autonomo/assinatura/planos?plano=PREMIUM", "/empresa/assinatura/planos/"])("oculta somente o header e a sidebar na comparacao de planos %s", (route) => {
@@ -135,17 +144,17 @@ describe("SharedRoleLayout", () => {
     expect(screen.getByTestId("role-page-content")).not.toHaveClass(layoutStyles.contentShifted);
   });
 
-  it("exibe relatorios na sidebar da empresa e destaca a rota", () => {
+  it("exibe relatorios na sidebar da empresa e destaca a rota", async () => {
     renderLayout("/empresa/relatorios");
     fireEvent.click(screen.getByRole("button", { name: "Abrir menu" }));
 
-    const reportsLink = screen.getByRole("link", { name: "Relatorios" });
+    const reportsLink = await screen.findByRole("link", { name: /Relat[oó]rios/ });
     expect(reportsLink).toHaveAttribute("href", "/empresa/relatorios");
     expect(reportsLink).toHaveAttribute("aria-current", "page");
     expect(reportsLink).toHaveClass(sidebarStyles.active);
   });
 
-  it("agrupa Funcionamento e Pagamentos no submenu Configurações sem alterar suas rotas", () => {
+  it("agrupa Funcionamento e Pagamentos no submenu Configurações sem alterar suas rotas", async () => {
     renderLayout("/empresa/dashboard");
     fireEvent.click(screen.getByRole("button", { name: "Abrir menu" }));
 
@@ -160,7 +169,7 @@ describe("SharedRoleLayout", () => {
     expect(submenu).not.toBeNull();
     expect(within(submenu!).getByRole("link", { name: "Funcionamento" }))
       .toHaveAttribute("href", "/empresa/funcionamento");
-    expect(within(submenu!).getByRole("link", { name: "Pagamentos" }))
+    expect(await within(submenu!).findByRole("link", { name: "Pagamentos" }))
       .toHaveAttribute("href", "/empresa/pagamentos");
 
     fireEvent.click(settingsButton);
@@ -171,14 +180,29 @@ describe("SharedRoleLayout", () => {
   it.each([
     ["/empresa/funcionamento", "Funcionamento"],
     ["/empresa/pagamentos", "Pagamentos"],
-  ])("expande Configurações e destaca a rota ativa %s", (route, label) => {
+  ])("expande Configurações e destaca a rota ativa %s", async (route, label) => {
     renderLayout(route);
     fireEvent.click(screen.getByRole("button", { name: "Abrir menu" }));
 
     const settingsButton = screen.getByRole("button", { name: "Configurações" });
     expect(settingsButton).toHaveAttribute("aria-expanded", "true");
     expect(settingsButton).toHaveClass(sidebarStyles.groupActive);
-    expect(screen.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
+  });
+
+  it.each(["EMPRESA", "AUTONOMO"])("oculta integrações e libera análise durante teste de %s", async papel => {
+    planoMock.plano = "GRATIS";
+    planoMock.papel = papel;
+    const base = papel === "EMPRESA" ? "/empresa" : "/autonomo";
+    renderLayout(base + "/dashboard");
+    fireEvent.click(screen.getByRole("button", { name: "Abrir menu" }));
+    fireEvent.click(await screen.findByRole("button", { name: /An[aá]lise de dados/i }));
+    expect(screen.getByRole("link", { name: /M[eé]tricas/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Relat[oó]rios/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "WhatsApp Business" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Configurações/ }));
+    expect(screen.getByRole("link", { name: "Funcionamento" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Pagamentos" })).not.toBeInTheDocument();
   });
 
   it("fecha a sidebar ao tocar fora dela", () => {
