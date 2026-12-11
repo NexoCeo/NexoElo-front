@@ -20,8 +20,9 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
   const internalPlans = !publicView && /\/assinatura\/planos\/?$/i.test(location.pathname);
   const requestedPlan = planoPagoDaUrl(new URLSearchParams(location.search).get("plano"));
   const validRequestedPlan = requestedPlan && ["ESSENCIAL", "INTERMEDIARIO", "PREMIUM"].includes(requestedPlan) ? requestedPlan : null;
-  const roleBase = location.pathname.startsWith("/empresa/") ? "/empresa" : "/autonomo";
+  const checkoutConcluido = new URLSearchParams(location.search).get("assinatura") === "sucesso";
   const { usuario } = useUser();
+  const roleBase = usuario?.Papel === "EMPRESA" || location.pathname.startsWith("/empresa/") ? "/empresa" : "/autonomo";
   const { lang, t } = useLanguage();
   const reais = new Intl.NumberFormat(lang === "pt" ? "pt-BR" : "en-US", { style: "currency", currency: "BRL" });
   const nomes: Record<string,string> = { GRATIS:t("subscription.free"), ESSENCIAL:t("subscription.essential"), INTERMEDIARIO:t("subscription.intermediate"), PREMIUM:t("subscription.premium"), SEM_PLANO:t("subscription.noPlan") };
@@ -31,6 +32,7 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
   const [loading, setLoading] = useState(true);
   const mostrarPlanos = publicView || internalPlans;
   const [pending, setPending] = useState("");
+  const [syncFailed, setSyncFailed] = useState(false);
   const [destino, setDestino] = useState<"ESSENCIAL" | "INTERMEDIARIO" | "PREMIUM" | null>(null);
   const [recursos, setRecursos] = useState<RecursoPlano[]>([]);
   const [selecionados, setSelecionados] = useState<string[]>([]);
@@ -44,17 +46,17 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
     consultarAssinatura()
       .then(async data => {
         if (!active) return;
-        if (!publicView && (data.Plano === "GRATIS" || data.Plano === "SEM_PLANO")) {
+        if (checkoutConcluido && usuario?.Id && (data.Plano === "GRATIS" || data.Plano === "SEM_PLANO")) {
           try {
             const atual = await sincronizarAssinatura();
-            if (active) setAssinatura(atual);
+            if (active) { setAssinatura(atual); setSyncFailed(false); }
             return;
           } catch {
-            if (active) showNotification({
+            if (active) { setSyncFailed(true); showNotification({
               type: "warning",
               title: texto("Assinatura não sincronizada", "Subscription not synchronized"),
               message: texto("Não foi possível consultar a Stripe. Se já pagou, não contrate novamente; atualize esta página.", "Unable to check Stripe. If you already paid, do not subscribe again; refresh this page.")
-            });
+            }); }
           }
         }
         if (active) setAssinatura(data);
@@ -62,7 +64,7 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
       .catch(() => { if (active) showNotification({ type: "error", title: t("subscription.title"), message: t("subscription.failedLoad") }); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [showNotification, publicView, usuario?.Id]);
+  }, [showNotification, publicView, usuario?.Id, checkoutConcluido]);
 
   usePageRevalidation(async () => {
     if (publicView && !usuario?.Id) return;
@@ -81,8 +83,25 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
     } finally { setPending(""); }
   }
 
+  const pagamentoAConfirmar = Boolean(usuario?.Id && assinatura && (assinatura.Plano === "GRATIS" || assinatura.Plano === "SEM_PLANO") && (checkoutConcluido || syncFailed));
+
+  async function confirmarPagamentoExistente() {
+    if (!usuario?.Id || pending) return;
+    setPending("sincronizar");
+    try {
+      const atual = await sincronizarAssinatura();
+      setAssinatura(atual);
+      setSyncFailed(false);
+      if (atual.Plano === "GRATIS" || atual.Plano === "SEM_PLANO")
+        showNotification({ type: "warning", title: texto("Pagamento ainda não confirmado", "Payment not yet confirmed"), message: texto("Se já pagou, aguarde a confirmação ou consulte o suporte. Não realize outro pagamento.", "If you already paid, wait for confirmation or contact support. Do not pay again.") });
+    } catch {
+      setSyncFailed(true);
+      showNotification({ type: "warning", title: texto("Assinatura não sincronizada", "Subscription not synchronized"), message: texto("Não foi possível consultar a Stripe. Tente novamente ou fale com o suporte.", "Unable to check Stripe. Try again or contact support.") });
+    } finally { setPending(""); }
+  }
+
   async function selecionarPlano(plano: "ESSENCIAL" | "INTERMEDIARIO" | "PREMIUM") {
-    if (!usuario?.Id || !assinatura) return;
+    if (!usuario?.Id || !assinatura || pagamentoAConfirmar) return;
     const jaAssinante = assinatura.AcessoAtivo &&
       (assinatura.Plano === "ESSENCIAL" || assinatura.Plano === "INTERMEDIARIO" || assinatura.Plano === "PREMIUM");
     if (!jaAssinante) {
@@ -248,7 +267,7 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
                 )}
               </ul>
               <button className={styles.button} type="button"
-                disabled={carregandoRecursos || Boolean(pending) || (Boolean(usuario?.Id) && (loading || !assinatura || atual))}
+                disabled={carregandoRecursos || Boolean(pending) || pagamentoAConfirmar || (Boolean(usuario?.Id) && (loading || !assinatura || atual))}
                 onClick={() => { if (publicView) navigate(usuario?.Id ? roleBase + "/assinatura/planos?plano=" + plano.id : "/global/register?plano=" + plano.id); else if (!usuario?.Id) navigate("/global/register?plano=" + plano.id); else void selecionarPlano(plano.id); }}>
                 {atual && usuario?.Id ? t("subscription.currentLabel") : publicView ? texto("Escolher " + (nomes[plano.id] ?? plano.nome), "Choose " + (nomes[plano.id] ?? plano.nome)) : !usuario?.Id ? texto("Começar com " + (nomes[plano.id] ?? plano.nome), "Choose " + (nomes[plano.id] ?? plano.nome)) : pending === plano.id ? t("subscription.processing") :
                  assinatura?.AcessoAtivo && assinatura.Plano !== "GRATIS" && assinatura.Plano !== "SEM_PLANO" ? t("subscription.change") : t("subscription.select")}
@@ -257,7 +276,7 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
           );
         })}
           </div>
-          <p className={styles.note}>{t("subscription.freeNote")}</p>
+          <p className={styles.note}>{t("subscription.freeNote")}{usuario?.Id && assinatura && (assinatura.Plano === "GRATIS" || assinatura.Plano === "SEM_PLANO") && <>{" "}<button type="button" disabled={Boolean(pending)} onClick={() => void confirmarPagamentoExistente()} style={{font:"inherit",color:"var(--theme-primary-text)",background:"none",border:0,padding:0,textDecoration:"underline",cursor:"pointer"}}>{pending === "sincronizar" ? texto("Consultando pagamento…", "Checking payment…") : texto("Já paguei — verificar assinatura", "Already paid — verify subscription")}</button>{pagamentoAConfirmar && <>{" "}{texto("Pagamento a confirmar. Não contrate novamente.", "Payment awaiting confirmation. Do not subscribe again.")}</>}</>}</p>
         </section>
       )}
       {destino && (() => {
