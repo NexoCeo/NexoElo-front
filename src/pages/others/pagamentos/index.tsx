@@ -99,13 +99,14 @@ export default function ConfiguracaoPagamentos(){
     NAO_CADASTRADA:{titulo:"Recebimentos ainda não configurados",texto:"Autorize o uso dos dados do perfil e inicie o cadastro.",tom:"neutral"},
     CONFIGURACAO_INDISPONIVEL:{titulo:"Recebimentos temporariamente indisponíveis",texto:"A configuração da plataforma precisa ser concluída. Não é uma reprovação do seu cadastro.",tom:"warning"},
     CONSULTA_INDISPONIVEL:{titulo:"Não foi possível confirmar a situação",texto:"Atualize a situação para consultar a Stripe. Isso não significa que sua conta foi reprovada.",tom:"warning"},
-    ACAO_NECESSARIA:{titulo:"Informações pendentes",texto:"Abra o formulário abaixo, preencha somente os campos solicitados pela Stripe e envie para verificação.",tom:"warning"},
+    ACAO_NECESSARIA:{titulo:"Informações pendentes",texto:"Clique em Revisar pendências para abrir a verificação segura da Stripe e completar somente os requisitos solicitados.",tom:"warning"},
     EM_ANALISE:{titulo:"Cadastro em análise",texto:"A Stripe está verificando as informações enviadas. Acompanhe a situação; só envie novos dados se houver uma solicitação.",tom:"neutral"},
     HABILITADA:{titulo:"Recebimentos habilitados",texto:"Sua conta possui meios de pagamento e repasses liberados. Escolha as formas de pagamento aceitas no bloco seguinte.",tom:"success"},
     RESTRITA:{titulo:"Conta com restrição",texto:"Confira as pendências exibidas pela Stripe. Se não houver opção de correção, entre em contato com o suporte.",tom:"error"},
-    PENDENTE:{titulo:"Cadastro ainda não concluído",texto:"Clique em Continuar cadastro e, na interface da Stripe, em Adicionar dados. Complete os campos apresentados e envie para verificação.",tom:"warning"}
+    PENDENTE:{titulo:"Cadastro ainda não concluído",texto:"Clique em Revisar pendências e complete os campos solicitados pela Stripe.",tom:"warning"}
   };
   const resumo=estados[estado]??estados.PENDENTE;
+  const precisaRevisar=!config?.ContaConectada||estado==="ACAO_NECESSARIA"||estado==="RESTRITA";
   const embedded=(name:Parameters<typeof StripeEmbedded>[0]["name"])=>instance?<StripeEmbedded instance={instance} name={name} onExit={()=>{setVerFormulario(false);void atualizar().catch(()=>{});}}/>:embedErro?<div><p>Os componentes da Stripe não estão disponíveis neste momento.</p><button type="button" className={styles.secondary} onClick={()=>setRetry(v=>v+1)}>Tentar novamente</button></div>:<p>Carregando interface da Stripe...</p>;
   return <main className={styles.page}>
     {loading?<ConfigBlocksSkeleton count={4} label="Carregando pagamentos"/>:erroConfig?<section className={styles.panel} role="alert"><strong>Não foi possível carregar os pagamentos</strong><p>{erroConfig}</p><button type="button" className={styles.secondary} onClick={()=>setReload(v=>v+1)}>Tentar novamente</button></section>:<>
@@ -133,20 +134,21 @@ export default function ConfiguracaoPagamentos(){
         {config?.ContaStripe&&expanded==="cadastro"&&<>
           <div className={styles.nextSteps}>
             {retornoStripe==="retorno"&&<p role="status">Você retornou da verificação Stripe. Confira a situação atualizada acima; o retorno não significa aprovação automática.</p>}
-            {retornoStripe==="renovar"&&<p role="status">O link anterior expirou ou já foi utilizado. Abra um novo link de cadastro seguro abaixo.</p>}
+            {retornoStripe==="renovar"&&<p role="status">O link anterior expirou ou já foi utilizado. Clique em Revisar pendências para gerar um novo link seguro.</p>}
             <strong>Como prosseguir</strong>
-            <p>1. Abra o cadastro seguro abaixo. 2. Confira os dados do perfil e complete as informações solicitadas (documentos, identidade ou dados bancários, quando exigidos). 3. Envie as informações na própria interface da Stripe.</p>
+            <p>{precisaRevisar?"Revise os requisitos no ambiente seguro da Stripe. Se for solicitada confirmação de e-mail, abra a mensagem enviada ao titular e confirme o endereço. Depois, retorne ao NexoElo e consulte a situação.":"Gerencie seu cadastro e confira a situação dos recebimentos."}</p>
             <p>A aprovação é consultada automaticamente a cada 30 segundos enquanto esta página estiver aberta e ao retornar à janela.</p>
             <div className={styles.statusActions}>
-              <button type="button" className={styles.primary} onClick={()=>{if(!verFormulario)setFormularioTipo(config.ContaConectada?"account-management":"account-onboarding");setVerFormulario(v=>!v);}}>{verFormulario?"Ocultar formulário":config.ContaConectada?"Gerenciar cadastro":"Continuar cadastro"}</button>
+              {precisaRevisar&&<button type="button" className={styles.primary} disabled={abrindoCadastroSeguro||busy} onClick={()=>void abrirCadastroSeguro()}>{abrindoCadastroSeguro?"Abrindo verificação...":"Revisar pendências"}</button>}
+              <button type="button" className={precisaRevisar?styles.secondary:styles.primary} onClick={()=>{if(!verFormulario)setFormularioTipo(config.ContaConectada?"account-management":"account-onboarding");setVerFormulario(v=>!v);}}>{verFormulario?"Ocultar formulário":config.ContaConectada?"Gerenciar cadastro":"Cadastro incorporado"}</button>
               <button type="button" className={styles.secondary} disabled={busy||atualizando} onClick={()=>void atualizarSituacao()}><FaSyncAlt aria-hidden="true"/> {atualizando?"Consultando...":"Atualizar situação"}</button>
             </div>
           </div>
           {!verFormulario&&embedded("notification-banner")}
-          {!config.ContaConectada&&<div className={styles.contingencia}>
-            <strong>O botão Adicionar dados não abriu?</strong>
-            <p>Use a verificação oficial da Stripe na mesma aba, sem depender de pop-ups. Após concluir, você retornará automaticamente a esta página do NexoElo.</p>
-            <button type="button" className={styles.secondary} disabled={abrindoCadastroSeguro} onClick={()=>void abrirCadastroSeguro()}>{abrindoCadastroSeguro?"Abrindo cadastro...":"Abrir cadastro seguro da Stripe"}</button>
+          {precisaRevisar&&<div className={styles.contingencia}>
+            <strong>Como resolver as notificações da Stripe</strong>
+            <p>Se os botões Revisar ou Adicionar dados não abrirem, utilize Revisar pendências acima. O NexoElo gera um novo link seguro para a mesma conta e você retorna ao sistema ao concluir o fluxo.</p>
+            <p>Se o cadastro seguro não apresentar mais campos, mas houver uma solicitação de confirmação de e-mail, use Enviar e-mail no aviso da Stripe e confira a caixa de entrada e o spam do titular. Outras restrições podem exigir atendimento da Stripe.</p>
           </div>}
           {verFormulario&&<section className={styles.stripeForm} aria-label="Formulário seguro da Stripe">
             <p>Ao clicar em Adicionar dados, a Stripe poderá abrir uma janela segura para autenticação. Permita pop-ups deste site e mantenha esta página aberta. Após autenticar, continue o preenchimento aqui.</p>
