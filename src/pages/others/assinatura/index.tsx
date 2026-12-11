@@ -228,6 +228,8 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
                   </li>
                 )}
                 <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{texto("Agenda e agendamentos", "Calendar and appointments")}</span></li>
+                <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{texto("Gestão de serviços", "Service management")}</span></li>
+                <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{texto("Gestão de profissionais", "Professional management")}</span></li>
                 {plano.relatorios && (
                   plano.id === "INTERMEDIARIO" ? (
                     <>
@@ -238,14 +240,11 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
                     <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{texto("Relatórios", "Reports")}</span></li>
                   )
                 )}
-                {plano.id === "ESSENCIAL" && (
-                  <>
-                    <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{texto("Gestão de serviços", "Service management")}</span></li>
-                    <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{texto("Gestão de profissionais", "Professional management")}</span></li>
-                  </>
-                )}
                 {plano.id === "PREMIUM" && (
-                  <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{t("subscription.metrics")}</span></li>
+                  <>
+                    <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{t("subscription.metrics")}</span></li>
+                    <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>Nexo Insights</span></li>
+                  </>
                 )}
               </ul>
               <button className={styles.button} type="button"
