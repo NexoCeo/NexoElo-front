@@ -83,6 +83,21 @@ describe("Dashboard", () => {
     expect(screen.getByRole("heading", { name: "Compromissos desta semana" })).toBeInTheDocument();
   });
 
+  it("trata a lista vazia como sucesso e não como erro", async () => {
+    sessionStorage.setItem("usuario", JSON.stringify({ Id: 7, Papel: "EMPRESA" }));
+    renderDashboard();
+    expect(await screen.findByText("Nenhum agendamento")).toBeInTheDocument();
+    expect(screen.queryByText("Não foi possível carregar seus agendamentos.")).not.toBeInTheDocument();
+  });
+
+  it("mostra falha de consulta separadamente da agenda vazia", async () => {
+    sessionStorage.setItem("usuario", JSON.stringify({ Id: 7, Papel: "EMPRESA" }));
+    agendaMocks.listarPorData.mockRejectedValue(new Error("indisponível"));
+    renderDashboard();
+    expect(await screen.findByRole("button", {name:"Tentar novamente"})).toBeInTheDocument();
+    expect(screen.queryByText("Nenhum agendamento")).not.toBeInTheDocument();
+  });
+
   it("mostra somente agendados, excluindo concluídos e cancelados do dashboard", async () => {
     sessionStorage.setItem("usuario", JSON.stringify({ Id: 7, Papel: "EMPRESA" }));
     const base = {

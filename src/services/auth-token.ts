@@ -6,7 +6,16 @@ export type AuthSession = {
 const QR_CODE_KEY = "qrCode";
 const USER_KEY = "usuario";
 
+export const AUTH_SESSION_INVALIDATED = "nexoelo:auth-session-invalidated";
+let sessionGeneration = 0;
+export function getAuthSessionGeneration() { return sessionGeneration; }
+export function advanceAuthSessionGeneration() { sessionGeneration++; }
+export function notifyAuthSessionInvalidated() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(AUTH_SESSION_INVALIDATED));
+}
+
 export function saveAuthSession({ qrCode, usuario }: AuthSession) {
+  advanceAuthSessionGeneration();
   if (qrCode) sessionStorage.setItem(QR_CODE_KEY, qrCode);
   if (usuario) sessionStorage.setItem(USER_KEY, JSON.stringify(usuario));
 }
@@ -28,6 +37,7 @@ export function getStoredUser<T = unknown>() {
 }
 
 export function clearAuthSession() {
+  advanceAuthSessionGeneration();
   sessionStorage.removeItem(QR_CODE_KEY);
   sessionStorage.removeItem(USER_KEY);
 }

@@ -7,6 +7,7 @@ import {
 
 import SharedRoleLayout from "@/components/shared-role-layout";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import AuthSessionGate from "@/components/auth-session-gate";
 import ProfessionalAccessGate from "@/components/professional-access-gate";
 
 import Login from "@/pages/auth/signin";
@@ -228,9 +229,11 @@ export default function SharedRoleRoutes({
     );
 
   return showHeader ? (
-    <SharedRoleLayout>
-      {protectedContent}
-    </SharedRoleLayout>
+    <AuthSessionGate>
+      <SharedRoleLayout>
+        {protectedContent}
+      </SharedRoleLayout>
+    </AuthSessionGate>
   ) : (
     protectedContent
   );

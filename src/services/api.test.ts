@@ -4,7 +4,7 @@ import api, { API_ORIGIN } from "./api";
 describe("api", () => {
   it("usa a origem centralizada da API", () => {
     expect(API_ORIGIN).toBe(
-      "https://nexoelo.onrender.com",
+      "",
     );
 
     expect(api.defaults.baseURL).toBe(

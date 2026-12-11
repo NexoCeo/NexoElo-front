@@ -257,7 +257,9 @@ export default function Dashboard({ initialAgenda }: { initialAgenda?: Dashboard
     day: "2-digit",
     month: "long",
   }).format(new Date());
-  const appointmentCountLabel = !hasLoaded && loading
+  const appointmentCountLabel = error
+    ? t("dashboard.unavailable")
+    : !hasLoaded && loading
     ? t("dashboard.update")
     : `${agendaItems.length} ${agendaItems.length === 1 ? t("dashboard.oneAppointment") : t("dashboard.manyAppointments")}`;
 
@@ -308,7 +310,13 @@ export default function Dashboard({ initialAgenda }: { initialAgenda?: Dashboard
           {!hasLoaded ? (
             <LoadingState variant={loadingVariant} embedded label={t("common.loading")} />
           ) : error ? (
-            <div className={styles.mobileEmpty} aria-hidden="true" />
+            <div className={styles.mobileEmpty} role="status">
+              <strong>{error}</strong>
+              <button type="button" onClick={() => void loadAppointments()} disabled={loading}
+                style={{ color: "var(--theme-primary-text)", background: "transparent", border: "1px solid var(--theme-bottom)", borderRadius: 8, padding: "7px 12px", cursor: "pointer" }}>
+                {t("reports.retry")}
+              </button>
+            </div>
           ) : appointments.length === 0 ? (
             <div className={styles.mobileEmpty}>
               <FaCalendarDay aria-hidden="true" />

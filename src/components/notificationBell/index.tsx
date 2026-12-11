@@ -71,10 +71,12 @@ export default function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("all");
   const [error, setError] = useState(false);
+  const [appointmentsError, setAppointmentsError] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setItems([]);
+    setError(false);
     setReadIds(empresaId ? getRead(empresaId) : []);
     setOpen(false);
     if (!empresaId) return;
@@ -94,13 +96,14 @@ export default function NotificationBell() {
 
   useEffect(() => {
     setAppointments([]);
+    setAppointmentsError(false);
     if (!notificationsUserId) return;
     let alive = true;
     const refresh = async () => {
       try {
         const result = await listarNotificacoesAgendamento();
-        if (alive) setAppointments(result);
-      } catch { /* Other notification types remain available if this endpoint fails. */ }
+        if (alive) { setAppointments(result); setAppointmentsError(false); }
+      } catch { if (alive) setAppointmentsError(true); }
     };
     void refresh();
     const realtime = createAgendaRealtimeClient({
@@ -182,8 +185,8 @@ export default function NotificationBell() {
           onClick={markAllRead}>{t("notification.markRead")}</button>
       </div>
       <div className={styles.content}>
-        {error && <p className={styles.feedback} role="status">{t("notification.error")}</p>}
-        {!visible.length && !visibleAppointments.length && <div className={styles.empty}>
+        {(error || appointmentsError) && <p className={styles.feedback} role="status">{t("notification.error")}</p>}
+        {!error && !appointmentsError && !visible.length && !visibleAppointments.length && <div className={styles.empty}>
           <FaInbox aria-hidden="true"/>
           <strong>{tab === "unread" ? t("notification.emptyUnread") : t("notification.emptyAll")}</strong>
           <span>{t("notification.empty")}</span>

@@ -1,5 +1,5 @@
 import axios from "axios";
-import { clearAuthSession } from "./auth-token";
+import { clearAuthSession, getAuthSessionGeneration, notifyAuthSessionInvalidated } from "./auth-token";
 import { clearClienteFinalSession } from "./cliente-final-auth-token";
 
 /*
@@ -19,16 +19,28 @@ const api = axios.create({
   withCredentials: true,
 });
 
+// Bind responses to the session that issued them. A delayed 401 from an old
+// session must not sign out a user who has just authenticated again.
+const requestGenerations = new WeakMap<object, number>();
+api.interceptors.request.use(config => {
+  requestGenerations.set(config, getAuthSessionGeneration());
+  return config;
+});
+
 api.interceptors.response.use(
   (response) => response,
 
   (error) => {
     if (
       axios.isAxiosError(error) &&
-      error.response?.status === 401
+      error.response?.status === 401 &&
+      error.config &&
+      requestGenerations.get(error.config) === getAuthSessionGeneration() &&
+      !/(?:^|\/)Auth\/AutenticarUsuario\/?(?:\?|$)/i.test(error.config.url ?? "")
     ) {
       clearAuthSession();
       clearClienteFinalSession();
+      notifyAuthSessionInvalidated();
     }
 
     return Promise.reject(error);

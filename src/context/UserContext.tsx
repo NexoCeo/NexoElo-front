@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { AUTH_SESSION_INVALIDATED } from "@/services/auth-token";
 
 
 /**
@@ -125,6 +126,12 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       return null;
     }
   });
+
+  useEffect(() => {
+    const invalidate = () => setUsuarioState(null);
+    window.addEventListener(AUTH_SESSION_INVALIDATED, invalidate);
+    return () => window.removeEventListener(AUTH_SESSION_INVALIDATED, invalidate);
+  }, []);
 
   const setUsuario = useCallback((novoUsuario: Usuario | null) => {
     if (novoUsuario) {

@@ -1,8 +1,10 @@
 import type { ClienteFinal } from "@/types/cliente-final";
+import { advanceAuthSessionGeneration } from "./auth-token";
 
 const CLIENTE_FINAL_USER_KEY = "clienteFinal";
 
 export function saveClienteFinalSession(cliente: ClienteFinal) {
+  advanceAuthSessionGeneration();
   sessionStorage.setItem(CLIENTE_FINAL_USER_KEY, JSON.stringify(cliente));
 }
 
@@ -19,6 +21,7 @@ export function getClienteFinalUser() {
 }
 
 export function clearClienteFinalSession() {
+  advanceAuthSessionGeneration();
   sessionStorage.removeItem(CLIENTE_FINAL_USER_KEY);
 }
 
