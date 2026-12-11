@@ -204,11 +204,13 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
           return (
             <article key={plano.id} className={`${styles.card} ${plano.id === "ESSENCIAL" ? styles.essential : plano.id === "INTERMEDIARIO" ? styles.featured : styles.premium}`}>
               <div className={styles.cardTop}>
+                <div className={styles.planTagSlot}>
+                  {atual ? <span className={styles.tag}>{t("subscription.current")}</span> : plano.id === "INTERMEDIARIO" ? <span className={`${styles.tag} ${styles.recommendedTag}`}>{texto("Recomendado", "Recommended")}</span> : null}
+                </div>
                 <div className={styles.planIdentity}>
                   <PlanIcon className={styles.planIcon} aria-hidden="true" />
                   <h3 className={styles.cardName}>{nomes[plano.id] ?? plano.nome}</h3>
                 </div>
-                {atual ? <span className={styles.tag}>{t("subscription.current")}</span> : plano.id === "INTERMEDIARIO" ? <span className={styles.tag}>{t("subscription.mostPopular")}</span> : null}
               </div>
               <p className={styles.description}>
                 {plano.id === "ESSENCIAL" ? t("subscription.essentialDesc") :
