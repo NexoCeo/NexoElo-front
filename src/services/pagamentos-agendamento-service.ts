@@ -22,7 +22,7 @@ export type CadastroAsaas = {
   Nome: string; Email: string; CpfCnpj: string; Nascimento: string; TipoEmpresa: string;
   Celular: string; RendaMensal: number; Rua: string; Numero: string; Bairro: string; Cep: string; Complemento: string;
 };
-export type DocumentoAsaas = { tipo?: string; status?: string; descricao?: string; url?: string | null };
+export type DocumentoAsaas = { id?:string; tipo?: string; status?: string; descricao?: string; url?: string | null; envioApi?:boolean };
 export function calcularTotalOnline(valorServico: number, config: ConfiguracaoPagamento, meio: MeioOnline = "CREDIT_CARD") {
   const centavos = Math.round(valorServico * 100);
   const percentual = meio === "PIX" ? (config.TarifaPixBps ?? 0) : (config.TarifaCartaoBps ?? 299);
@@ -73,6 +73,15 @@ export async function salvarDadosCadastraisAsaas(cadastro: CadastroAsaas) {
 }
 export async function conectarContaRecebedora(cadastro: CadastroAsaas) {
   await api.post("/pagamentos-agendamento/conectar-asaas", normalizeUserData(cadastro));
+}
+export async function lerSituacaoContaAsaas() {
+  const {data}=await api.get<ConfiguracaoPagamento>("/pagamentos-agendamento/minha-configuracao");
+  return data;
+}
+export async function enviarDocumentoAsaas(id:string,arquivo:File) {
+  const form=new FormData();
+  form.append("arquivo",arquivo);
+  await api.post(`/pagamentos-agendamento/documentos-asaas/${encodeURIComponent(id)}`,form);
 }
 export async function consultarDocumentosAsaas() {
   const { data } = await api.get<DocumentoAsaas[]>("/pagamentos-agendamento/documentos-asaas");

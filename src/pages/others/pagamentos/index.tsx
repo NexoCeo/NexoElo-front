@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNotification } from "@/context/NotificationContext";
 import { formatEmailDisplay, formatPersonName } from "@/context/UserContext";
 import {
-  conectarContaRecebedora, consultarMinhaConfiguracaoPagamento, consultarDocumentosAsaas,
+  conectarContaRecebedora, consultarMinhaConfiguracaoPagamento, consultarDocumentosAsaas, lerSituacaoContaAsaas, enviarDocumentoAsaas,
   consultarDadosCadastraisAsaas, salvarDadosCadastraisAsaas,
   salvarModalidadePagamento, consultarRepassesAsaas, configurarRepassesAsaas, type RepasseAsaas, type ConfiguracaoPagamento,
   type ModalidadePagamento, type CadastroAsaas, type DocumentoAsaas
@@ -26,6 +26,7 @@ export default function ConfiguracaoPagamentos() {
   const [criando, setCriando] = useState(false);
   const [documentos, setDocumentos] = useState<DocumentoAsaas[] | null>(null);
   const [consultando, setConsultando] = useState(false);
+  const [enviandoDocumento,setEnviandoDocumento]=useState<string|null>(null);
   const [cadastro, setCadastro] = useState<CadastroAsaas | null>(null);
   const [salvandoCadastro,setSalvandoCadastro] = useState(false);
   const [carregandoCadastro,setCarregandoCadastro] = useState(false);
@@ -79,6 +80,33 @@ export default function ConfiguracaoPagamentos() {
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [showNotification]);
+
+  // Consulta somente o status, sem aprovação simulada. As pendências são
+  // recuperadas quando o bloco é aberto ou após atualização explícita/envio.
+  useEffect(()=>{
+    if(!config?.ContaAsaas || config.ContaConectada || expanded!=="asaas")return;
+    let active=true;
+    const atualizar=async()=>{
+      try {
+        const dados=await lerSituacaoContaAsaas();
+        if(active){setConfig(dados);if(dados.ContaConectada)setDocumentos(null);}
+      }catch{/* manter situação anterior */}
+    };
+    const inicial=window.setTimeout(()=>{void consultarDocumentosAsaas().then(d=>{if(active)setDocumentos(d);}).catch(()=>{});void atualizar();},16000);
+    const timer=window.setInterval(()=>void atualizar(),30000);
+    return()=>{active=false;window.clearTimeout(inicial);window.clearInterval(timer);};
+  },[config?.ContaAsaas,config?.ContaConectada,expanded]);
+
+  async function enviarDoc(id:string,arquivo:File|null) {
+    if(!arquivo||enviandoDocumento)return;
+    setEnviandoDocumento(id);
+    try {
+      await enviarDocumentoAsaas(id,arquivo);
+      setDocumentos(await consultarDocumentosAsaas());
+      showNotification({type:"success",title:"Documento enviado",message:"O Asaas recebeu o arquivo. A aprovação será acompanhada automaticamente."});
+    }catch(error){showNotification({type:"error",title:"Envio de documento",message:mensagemErro(error)});}
+    finally{setEnviandoDocumento(null);}
+  }
 
   async function salvar() {
     if (saving || consultando || !config || modo === config.Modalidade) return;
@@ -180,7 +208,7 @@ export default function ConfiguracaoPagamentos() {
             {documentos.length===0?<p>Nenhuma pendência documental retornada. Consulte a situação novamente mais tarde.</p>:documentos.map((doc,i)=><div key={i}>
               <strong>{doc.descricao||doc.tipo||"Documento"}</strong><p>{doc.status}</p>
               {doc.url?<a href={doc.url} target="_blank" rel="noreferrer">Enviar documento pelo Asaas</a>:
-                doc.status!=="APPROVED"&&<small>Se for exigido envio sem link, contate o suporte.</small>}
+                doc.envioApi&&doc.id?<label>Enviar documento (JPG, PNG ou PDF)<input type="file" accept="image/jpeg,image/png,application/pdf" disabled={!!enviandoDocumento} onChange={e=>{void enviarDoc(doc.id!,e.target.files?.[0]??null);e.currentTarget.value="";}}/>{enviandoDocumento===doc.id&&<small>Enviando...</small>}</label>:doc.status!=="APPROVED"&&<small>{doc.status==="PENDING"?"Em análise pelo Asaas.":"Aguarde as instruções de envio ou contate o suporte."}</small>}
             </div>)}
           </div>}
         </ConfigBlock>
