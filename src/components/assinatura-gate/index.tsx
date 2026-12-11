@@ -1,4 +1,4 @@
-import { limiteTokensWhatsApp } from "@/services/plano-assinatura";
+import { permissoesPlano } from "@/services/plano-assinatura";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import LoadingState from "@/components/loading-state";
@@ -15,15 +15,17 @@ export default function AssinaturaGate({
   relatorios = false,
   premium = false,
   whatsappOnly = false,
+  paymentsOnly = false,
   preloadDashboard = false,
 }: {
   children: GateChildren;
   relatorios?: boolean;
   premium?: boolean;
   whatsappOnly?: boolean;
+  paymentsOnly?: boolean;
   preloadDashboard?: boolean;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const location = useLocation();
   const base = location.pathname.startsWith("/empresa/") ? "/empresa" : "/autonomo";
   const [state, setState] = useState<AssinaturaAtual | null>(null);
@@ -75,7 +77,13 @@ export default function AssinaturaGate({
   }
   if (erro || !state) return <p style={{ padding: 24 }}>{t("gate.error")}</p>;
   if (!state.AcessoAtivo && !erro) return <Navigate to={base + "/assinatura/planos"} replace />;
-  if ((relatorios && state.Plano !== "GRATIS" && !state.RelatoriosLiberados) || (premium && state.Plano !== "PREMIUM" && state.Plano !== "GRATIS") || (whatsappOnly && limiteTokensWhatsApp(state.Plano, state.AcessoAtivo) === 0))
+  const permissoes = permissoesPlano(state.Plano, state.AcessoAtivo, state.RelatoriosLiberados);
+  if (paymentsOnly && !permissoes.payments) return <main style={{ padding: 32 }}>
+    <h1>{lang === "pt" ? "Disponível após contratar um plano" : "Available with a paid plan"}</h1>
+    <p>{lang === "pt" ? "A configuração de pagamentos não está disponível durante o período de teste." : "Payment settings are unavailable during the trial."}</p>
+    <Link to={base + "/assinatura/planos"}>{t("gate.viewPlans")}</Link>
+  </main>;
+  if ((relatorios && !permissoes.reports) || (premium && !permissoes.analytics) || (whatsappOnly && !permissoes.whatsapp))
     return <main style={{ padding: 32 }}>
       <h1>{!state.AcessoAtivo ? t("gate.subscriptionNeeded") : (premium && state.Plano !== "PREMIUM" && state.Plano !== "GRATIS") ? t("gate.premiumOnly") : t("gate.intermediateOnly")}</h1>
       <p>{!state.AcessoAtivo

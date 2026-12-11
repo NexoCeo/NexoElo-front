@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizarPlanoAssinatura, planoPagoDaUrl, limiteTokensWhatsApp } from "./plano-assinatura";
+import { normalizarPlanoAssinatura, planoPagoDaUrl, limiteTokensWhatsApp, permissoesPlano } from "./plano-assinatura";
 
 describe("nomenclatura de assinaturas", () => {
   it.each([
@@ -33,5 +33,19 @@ describe("franquia WhatsApp", () => {
     ["SEM_PLANO",true,0],
   ] as const)("calcula limite de %s (ativo=%s)", (plano,ativo,limite) => {
     expect(limiteTokensWhatsApp(plano,ativo)).toBe(limite);
+  });
+});
+
+describe("permissões de menus e rotas", () => {
+  it.each([
+    ["GRATIS", true, true, [true,true,false,false]],
+    ["ESSENCIAL", true, false, [false,false,false,true]],
+    ["INTERMEDIARIO", true, true, [true,false,true,true]],
+    ["PREMIUM", true, true, [true,true,true,true]],
+    ["GRATIS", false, true, [false,false,false,false]],
+    ["SEM_PLANO", false, false, [false,false,false,false]],
+  ] as const)("aplica as permissões de %s (ativo=%s)", (plano, ativo, relatorios, esperado) => {
+    const a = permissoesPlano(plano, ativo, relatorios);
+    expect([a.reports,a.analytics,a.whatsapp,a.payments]).toEqual(esperado);
   });
 });

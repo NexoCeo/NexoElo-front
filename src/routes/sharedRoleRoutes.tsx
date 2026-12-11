@@ -177,7 +177,7 @@ export default function SharedRoleRoutes({
         element={<ProtectedRoute><MinhaAssinatura /></ProtectedRoute>}
       />
 
-      {canManagePayments && <Route path="pagamentos" element={<ProtectedRoute allowedRoles={["EMPRESA", "AUTONOMO"]}><ConfiguracaoPagamentos /></ProtectedRoute>} />}
+      {canManagePayments && <Route path="pagamentos" element={<ProtectedRoute allowedRoles={["EMPRESA", "AUTONOMO"]}><AssinaturaGate paymentsOnly><ConfiguracaoPagamentos /></AssinaturaGate></ProtectedRoute>} />}
 
       <Route
         path="perfil"

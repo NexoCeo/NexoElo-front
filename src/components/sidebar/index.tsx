@@ -1,4 +1,4 @@
-import { limiteTokensWhatsApp } from "@/services/plano-assinatura";
+import { permissoesPlano } from "@/services/plano-assinatura";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { FaCalendarAlt, FaChartPie, FaFileAlt, FaChartLine, FaClock, FaHome, FaTimes, FaTools, FaWhatsapp, FaCreditCard, FaCog, FaChevronDown, FaChevronUp, FaUsers, FaBullhorn } from "react-icons/fa";
@@ -35,24 +35,27 @@ export default function Sidebar({ isMenuOpen, closeMenu }: SidebarProps) {
   const [relatoriosLiberados, setRelatoriosLiberados] = useState(false);
   const [analiseLiberada, setAnaliseLiberada] = useState(false);
   const [whatsAppLiberado, setWhatsAppLiberado] = useState(false);
+  const [pagamentosLiberados, setPagamentosLiberados] = useState(false);
   useEffect(() => {
     if (usuario?.Papel !== "EMPRESA" && usuario?.Papel !== "AUTONOMO") {
       setRelatoriosLiberados(false);
       setAnaliseLiberada(false);
-      setWhatsAppLiberado(false);
+      setWhatsAppLiberado(false); setPagamentosLiberados(false);
       return;
     }
     setRelatoriosLiberados(false);
     setAnaliseLiberada(false);
-    setWhatsAppLiberado(false);
+    setWhatsAppLiberado(false); setPagamentosLiberados(false);
     let active = true;
     consultarAssinatura().then(acesso => {
       if (active) {
-        setRelatoriosLiberados(acesso.AcessoAtivo && (acesso.Plano === "GRATIS" || acesso.RelatoriosLiberados));
-        setAnaliseLiberada(acesso.AcessoAtivo && (acesso.Plano === "GRATIS" || acesso.Plano === "PREMIUM"));
-        setWhatsAppLiberado(limiteTokensWhatsApp(acesso.Plano, acesso.AcessoAtivo) > 0);
+        const permissoes = permissoesPlano(acesso.Plano, acesso.AcessoAtivo, acesso.RelatoriosLiberados);
+        setRelatoriosLiberados(permissoes.reports);
+        setAnaliseLiberada(permissoes.analytics);
+        setWhatsAppLiberado(permissoes.whatsapp);
+        setPagamentosLiberados(permissoes.payments);
       }
-    }).catch(() => { if (active) { setRelatoriosLiberados(false); setAnaliseLiberada(false); setWhatsAppLiberado(false); } });
+    }).catch(() => { if (active) { setRelatoriosLiberados(false); setAnaliseLiberada(false); setWhatsAppLiberado(false); setPagamentosLiberados(false); } });
     return () => { active = false; };
   }, [usuario?.Papel, usuario?.Id, subscriptionVersion]);
   const basePath = getRoleBasePath(usuario?.Papel);
@@ -199,10 +202,10 @@ export default function Sidebar({ isMenuOpen, closeMenu }: SidebarProps) {
                     <FaClock className={styles.navIcon} aria-hidden="true" />
                     <span>{t("nav.hours")}</span>
                   </NavLink>
-                  <NavLink to={`${basePath}/pagamentos`} end className={linkClassName} onClick={closeMenu}>
+                  {pagamentosLiberados && <NavLink to={`${basePath}/pagamentos`} end className={linkClassName} onClick={closeMenu}>
                     <FaCreditCard className={styles.navIcon} aria-hidden="true" />
                     <span>Pagamentos</span>
-                  </NavLink>
+                  </NavLink>}
                 </div>
               )}
             </div>

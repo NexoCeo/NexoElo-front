@@ -27,3 +27,14 @@ export function limiteTokensWhatsApp(plano: unknown, acessoAtivo = true): number
     default: return 0;
   }
 }
+
+export function permissoesPlano(plano: unknown, acessoAtivo: boolean, relatoriosLiberados: boolean) {
+  const atual = normalizarPlanoAssinatura(plano);
+  const teste = acessoAtivo && atual === "GRATIS";
+  return {
+    reports: acessoAtivo && (teste || ((atual === "INTERMEDIARIO" || atual === "PREMIUM") && relatoriosLiberados)),
+    analytics: acessoAtivo && (teste || atual === "PREMIUM"),
+    whatsapp: limiteTokensWhatsApp(atual, acessoAtivo) > 0,
+    payments: acessoAtivo && planoPagoDaUrl(atual) !== null,
+  };
+}
