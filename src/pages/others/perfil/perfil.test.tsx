@@ -153,10 +153,10 @@ describe("Perfil", () => {
       expect(within(dialog).getByLabelText("E-mail")).toBeInTheDocument();
       expect(within(dialog).getByLabelText("Telefone")).toBeInTheDocument();
       expect(within(dialog).getByLabelText("Foto de perfil")).toBeInTheDocument();
-      if (papel === "EMPRESA") {
-        expect(within(dialog).getByLabelText("CNPJ")).toHaveValue("12.345.678/0001-95");
+      if (papel === "EMPRESA" || papel === "AUTONOMO") {
+        expect(within(dialog).getByLabelText("CPF/CNPJ")).toHaveValue("12.345.678/0001-95");
       } else {
-        expect(within(dialog).queryByLabelText("CNPJ")).not.toBeInTheDocument();
+        expect(within(dialog).queryByLabelText("CPF/CNPJ")).not.toBeInTheDocument();
       }
       expect(within(dialog).getByRole("button", { name: "Salvar alterações" })).toBeInTheDocument();
     },
@@ -203,41 +203,34 @@ describe("Perfil", () => {
     await waitFor(() => expect(mocks.atualizarPerfilUsuario).toHaveBeenCalledWith(7,
       expect.objectContaining({ FotoOriginal: original })));
   });
-  it("exibe nome fantasia e CNPJ formatado abaixo dos contatos para empresa", async () => {
-    mocks.usuario.Papel = "EMPRESA";
+  it.each(["EMPRESA","AUTONOMO"])("exibe o mesmo bloco de contatos e documento para %s", async papel=>{
+    mocks.usuario.Papel=papel;
     render(<MemoryRouter><LanguageProvider><Perfil /></LanguageProvider></MemoryRouter>);
-
-    const companyName = await screen.findByRole("heading", { name: "Empresa Teste" });
-    expect(companyName).toBeInTheDocument();
-    expect(screen.getByText("Nome fantasia")).toBeInTheDocument();
-    expect(screen.getByText("Barbearia Shop")).toBeInTheDocument();
-    expect(screen.getByText("CNPJ")).toBeInTheDocument();
+    await screen.findByRole("heading",{name:"Empresa Teste"});
+    expect(screen.queryByText("Nome fantasia")).not.toBeInTheDocument();
+    expect(screen.getByText("CPF/CNPJ")).toBeInTheDocument();
     expect(screen.getByText("12.345.678/0001-95")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Editar perfil" })).toBeInTheDocument();
   });
-
-  it.each(["AUTONOMO", "PROFISSIONAL"])(
-    "não exibe dados de empresa quando o papel é %s",
-    async (papel) => {
-      mocks.usuario.Papel = papel;
-      render(<MemoryRouter><LanguageProvider><Perfil /></LanguageProvider></MemoryRouter>);
-      await screen.findByRole("heading", { name: "Empresa Teste" });
-
-      expect(screen.queryByText("Nome fantasia")).not.toBeInTheDocument();
-      expect(screen.queryByText("CNPJ")).not.toBeInTheDocument();
-      expect(screen.queryByText("Barbearia Shop")).not.toBeInTheDocument();
-    },
-  );
-
-  it("identifica os campos ausentes sem inventar nome fantasia ou CNPJ", async () => {
-    mocks.usuario.NomeFantasia = "";
-    mocks.usuario.Cnpj = "";
+  it("identifica documento ausente sem inventar valor",async()=>{
+    mocks.usuario.Cnpj="";
     render(<MemoryRouter><LanguageProvider><Perfil /></LanguageProvider></MemoryRouter>);
-    await screen.findByRole("heading", { name: "Empresa Teste" });
-
-    expect(screen.getByText("Nome fantasia")).toBeInTheDocument();
-    expect(screen.getByText("CNPJ")).toBeInTheDocument();
-    expect(screen.getAllByText("Não informado").length).toBeGreaterThanOrEqual(2);
+    await screen.findByRole("heading",{name:"Empresa Teste"});
+    expect(screen.getByText("CPF/CNPJ")).toBeInTheDocument();
+    expect(screen.getByText("Não informado")).toBeInTheDocument();
+  });
+  it("permite CPF no perfil de autônomo",async()=>{
+    mocks.usuario.Papel="AUTONOMO";
+    mocks.usuario.Cnpj="";
+    render(<MemoryRouter><LanguageProvider><Perfil /></LanguageProvider></MemoryRouter>);
+    await screen.findByRole("heading",{name:"Empresa Teste"});
+    fireEvent.click(screen.getByRole("button",{name:"Editar perfil"}));
+    const dialog=screen.getByRole("dialog");
+    const input=within(dialog).getByLabelText("CPF/CNPJ");
+    fireEvent.change(input,{target:{value:"52998224725"}});
+    fireEvent.blur(input);
+    expect(input).toHaveValue("529.982.247-25");
+    fireEvent.click(within(dialog).getByRole("button",{name:"Salvar alterações"}));
+    await waitFor(()=>expect(mocks.atualizarPerfilUsuario).toHaveBeenCalledWith(7,expect.objectContaining({CpfCnpj:"52998224725"})));
   });
 
   it("permite alterar o CNPJ da empresa e envia a alteracao ao backend", async () => {
@@ -250,15 +243,16 @@ describe("Perfil", () => {
     await screen.findByRole("heading", { name: "Empresa Teste" });
     fireEvent.click(screen.getByRole("button", { name: "Editar perfil" }));
     const dialog = screen.getByRole("dialog", { name: "Editar perfil" });
-    const cnpjInput = within(dialog).getByLabelText("CNPJ");
+    const cnpjInput = within(dialog).getByLabelText("CPF/CNPJ");
     expect(cnpjInput).toHaveValue("12.345.678/0001-95");
 
     fireEvent.change(cnpjInput, { target: { value: "11222333000181" } });
+    fireEvent.blur(cnpjInput);
     expect(cnpjInput).toHaveValue("11.222.333/0001-81");
     fireEvent.click(within(dialog).getByRole("button", { name: "Salvar alterações" }));
 
     await waitFor(() => expect(mocks.atualizarPerfilUsuario).toHaveBeenCalledWith(7,
-      expect.objectContaining({ Cnpj: "11.222.333/0001-81" })));
+      expect.objectContaining({ CpfCnpj: "11222333000181" })));
     expect(mocks.setUsuario).toHaveBeenLastCalledWith(
       expect.objectContaining({ Cnpj: "11.222.333/0001-81" }),
     );
@@ -269,14 +263,15 @@ describe("Perfil", () => {
     await screen.findByRole("heading", { name: "Empresa Teste" });
     fireEvent.click(screen.getByRole("button", { name: "Editar perfil" }));
     const dialog = screen.getByRole("dialog", { name: "Editar perfil" });
-    const input = within(dialog).getByLabelText("CNPJ");
+    const input = within(dialog).getByLabelText("CPF/CNPJ");
 
     fireEvent.change(input, { target: { value: "12abc34501de35" } });
+    fireEvent.blur(input);
     expect(input).toHaveValue("12.ABC.345/01DE-35");
     expect(within(dialog).getByRole("button", { name: "Salvar alterações" })).toBeEnabled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Salvar alterações" }));
     await waitFor(() => expect(mocks.atualizarPerfilUsuario).toHaveBeenCalledWith(7,
-      expect.objectContaining({ Cnpj: "12.ABC.345/01DE-35" })));
+      expect.objectContaining({ CpfCnpj: "12ABC34501DE35" })));
   });
 
   it("impede o envio de um CNPJ alterado com digitos verificadores invalidos", async () => {
@@ -285,7 +280,7 @@ describe("Perfil", () => {
     fireEvent.click(screen.getByRole("button", { name: "Editar perfil" }));
     const dialog = screen.getByRole("dialog", { name: "Editar perfil" });
 
-    fireEvent.change(within(dialog).getByLabelText("CNPJ"), {
+    fireEvent.change(within(dialog).getByLabelText("CPF/CNPJ"), {
       target: { value: "11.111.111/1111-11" },
     });
     expect(within(dialog).getByRole("button", { name: "Salvar alterações" })).toBeDisabled();

@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { AUTH_SESSION_INVALIDATED } from "@/services/auth-token";
+import { formatDocumento } from "@/utils/documento-fiscal";
 
 
 /**
@@ -86,6 +87,7 @@ export function normalizeUserData<T extends object>(source: T): T {
     else if (emailFields.has(key)) normalized[key] = formatEmailDisplay(raw);
     else if (codeFields.has(key)) normalized[key] = formatUserCode(raw);
     else if (documentFields.has(key)) normalized[key] = formatCnpjDisplay(raw);
+    else if (key === "CpfCnpj" || key === "cpfCnpj") normalized[key] = formatDocumento(raw);
   }
   return normalized as T;
 }
@@ -100,6 +102,7 @@ export type Usuario = {
   Slug: string;
   UrlPublica: string;
   NomeFantasia?: string | null;
+  CpfCnpj?: string | null;
   Cnpj?: string | null;
 };
 

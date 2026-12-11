@@ -369,3 +369,5 @@
     font-size: 12px;
   }
 }
+
+.details > .document { grid-column: 1 / -1; border-left: 0; }

@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { FaCamera, FaEnvelope, FaPhoneAlt, FaStore, FaIdCard } from "react-icons/fa";
+import { FaCamera, FaEnvelope, FaPhoneAlt, FaIdCard } from "react-icons/fa";
 import styles from "./style.module.css";
-import { formatPersonName, formatEmailDisplay, formatPhoneDisplay, formatCnpjDisplay } from "@/context/UserContext";
+import { formatPersonName, formatEmailDisplay, formatPhoneDisplay } from "@/context/UserContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { formatDocumento } from "@/utils/documento-fiscal";
 
 type ProfileOverviewProps = {
   name: string;
   role: string;
   email?: string | null;
   phone?: string | null;
-  companyDetails?: { tradeName?: string | null; cnpj?: string | null };
+  document?: string | null;
   avatarUrl?: string | null;
   className?: string;
   action?: React.ReactNode;
@@ -19,7 +20,7 @@ type ProfileOverviewProps = {
   compact?: boolean;
 };
 
-export default function ProfileOverview({ name, role, email, phone, companyDetails, avatarUrl, className, action, subtitle, onPhotoChange, photoSaving = false, compact = false }: ProfileOverviewProps) {
+export default function ProfileOverview({ name, role, email, phone, document, avatarUrl, className, action, subtitle, onPhotoChange, photoSaving = false, compact = false }: ProfileOverviewProps) {
   const { t } = useLanguage();
   const displayName = formatPersonName(name);
   const initial = displayName.charAt(0) || "?";
@@ -57,12 +58,7 @@ export default function ProfileOverview({ name, role, email, phone, companyDetai
       <dl className={styles.details}>
         <div><dt><FaEnvelope aria-hidden="true" /> {t("profile.email")}</dt><dd title={formatEmailDisplay(email) || t("profile.notProvided")}>{formatEmailDisplay(email) || t("profile.notProvided")}</dd></div>
         <div><dt><FaPhoneAlt aria-hidden="true" /> {t("profile.phone")}</dt><dd title={formatPhoneDisplay(phone) || t("profile.notProvided")}>{formatPhoneDisplay(phone) || t("profile.notProvided")}</dd></div>
-        {companyDetails && (
-          <>
-            <div><dt><FaStore aria-hidden="true" /> {t("profile.tradeName")}</dt><dd title={formatPersonName(companyDetails.tradeName) || t("profile.notProvided")}>{formatPersonName(companyDetails.tradeName) || t("profile.notProvided")}</dd></div>
-            <div><dt><FaIdCard aria-hidden="true" /> {t("profile.cnpj")}</dt><dd title={formatCnpjDisplay(companyDetails.cnpj) || t("profile.notProvided")}>{formatCnpjDisplay(companyDetails.cnpj) || t("profile.notProvided")}</dd></div>
-          </>
-        )}
+        {document !== undefined && <div className={styles.document}><dt><FaIdCard aria-hidden="true"/> CPF/CNPJ</dt><dd title={formatDocumento(document) || t("profile.notProvided")}>{formatDocumento(document) || t("profile.notProvided")}</dd></div>}
       </dl>
       {action && <div className={styles.action}>{action}</div>}
     </section>

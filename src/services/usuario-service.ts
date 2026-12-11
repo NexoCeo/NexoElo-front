@@ -8,6 +8,7 @@ export type UpdatePerfilPayload = {
   Nome: string;
   Email: string;
   Telefone?: string;
+  CpfCnpj?: string;
   Cnpj?: string;
   FotoPerfil?: File | null;
   FotoOriginal?: File | null;
@@ -47,6 +48,7 @@ function normalizeUsuario(data: ApiRecord): Usuario {
     Slug: pickString(data, ["Slug", "slug"]),
     UrlPublica: pickString(data, ["UrlPublica", "urlPublica"]),
     NomeFantasia: pickString(data, ["NomeFantasia", "nomeFantasia"]),
+    CpfCnpj: pickString(data, ["CpfCnpj", "cpfCnpj", "Cnpj", "cnpj", "CNPJ"]) ?? "",
     Cnpj: pickString(data, ["Cnpj", "cnpj", "CNPJ"]),
   });
 }
@@ -61,7 +63,8 @@ export async function atualizarPerfilUsuario(id: number, payload: UpdatePerfilPa
   formData.append("Nome", formatPersonName(payload.Nome));
   formData.append("Email", formatEmailDisplay(payload.Email));
   formData.append("Telefone", payload.Telefone ?? "");
-  if (payload.Cnpj !== undefined) formData.append("Cnpj", payload.Cnpj);
+  if (payload.CpfCnpj !== undefined) formData.append("CpfCnpj", payload.CpfCnpj);
+  else if (payload.Cnpj !== undefined) formData.append("Cnpj", payload.Cnpj);
 
   if (payload.FotoPerfil) {
     formData.append("FotoPerfil", payload.FotoPerfil);

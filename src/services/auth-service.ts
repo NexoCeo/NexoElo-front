@@ -59,6 +59,7 @@ function normalizeUsuario(usuario: ApiRecord) {
     Slug: pickString(usuario, ["Slug", "slug"]) ?? "",
     UrlPublica: pickString(usuario, ["UrlPublica", "urlPublica"]) ?? "",
     NomeFantasia: pickString(usuario, ["NomeFantasia", "nomeFantasia"]) ?? "",
+    CpfCnpj: pickString(usuario, ["CpfCnpj", "cpfCnpj", "Cnpj", "cnpj", "CNPJ"]) ?? "",
     Cnpj: pickString(usuario, ["Cnpj", "cnpj", "CNPJ"]) ?? "",
   });
 }

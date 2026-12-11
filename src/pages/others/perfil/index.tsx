@@ -23,6 +23,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { usePageRevalidation } from "@/hooks/usePageRevalidation";
 import ProfileOverview from "@/components/profile-overview";
 import LoadingState from "@/components/loading-state";
+import { normalizeDocumento, formatDocumento, documentoValido } from "@/utils/documento-fiscal";
 
 const MAX_SOURCE_PHOTO_BYTES = 20 * 1024 * 1024;
 
@@ -31,37 +32,6 @@ function isValidPhoto(file: File) {
 }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// O formato alfanumerico (12 caracteres + 2 digitos) tambem e valido desde 2026.
-const normalizeCnpj = (value: string) =>
-  value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 14);
-
-function formatCnpj(value: string): string {
-  const cnpj = normalizeCnpj(value);
-  let result = cnpj.slice(0, 2);
-  if (cnpj.length > 2) result += "." + cnpj.slice(2, 5);
-  if (cnpj.length > 5) result += "." + cnpj.slice(5, 8);
-  if (cnpj.length > 8) result += "/" + cnpj.slice(8, 12);
-  if (cnpj.length > 12) result += "-" + cnpj.slice(12, 14);
-  return result;
-}
-
-function isValidCnpj(value: string): boolean {
-  const cnpj = normalizeCnpj(value);
-  if (!/^[A-Z0-9]{12}[0-9]{2}$/.test(cnpj) ||
-      cnpj.slice(0, 12).split("").every(char => char === cnpj[0])) return false;
-
-  const calc = (weights: number[]) => {
-    const sum = weights.reduce((total, weight, index) =>
-      total + (cnpj.charCodeAt(index) - 48) * weight, 0);
-    const remainder = sum % 11;
-    return remainder < 2 ? 0 : 11 - remainder;
-  };
-
-  return Number(cnpj[12]) === calc([5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) &&
-    Number(cnpj[13]) === calc([6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-}
-
-
 function formatRole(role?: string, lang: "pt" | "en" = "pt") {
   const labels: Record<string, string> = {
     EMPRESA: lang === "pt" ? "Empresa" : "Business",
@@ -95,10 +65,10 @@ export default function Perfil() {
     () => telefone.replace(/\D/g, ""),
     [telefone],
   );
-  const isEmpresa = usuario?.Papel === "EMPRESA";
-  const cnpjChanged = isEmpresa &&
-    normalizeCnpj(cnpj) !== normalizeCnpj(usuario?.Cnpj ?? "");
-  const cnpjValid = !cnpjChanged || isValidCnpj(cnpj);
+  const prestador = usuario?.Papel === "EMPRESA" || usuario?.Papel === "AUTONOMO";
+  const documentoAtual = usuario?.CpfCnpj ?? usuario?.Cnpj ?? "";
+  const cnpjChanged = prestador && normalizeDocumento(cnpj) !== normalizeDocumento(documentoAtual);
+  const cnpjValid = !cnpjChanged || documentoValido(cnpj);
   const canSubmit =
     nome.trim().length > 0 &&
     emailPattern.test(email.trim()) &&
@@ -167,7 +137,7 @@ export default function Perfil() {
     setNome(usuario?.Nome ?? "");
     setEmail(usuario?.Email ?? "");
     setTelefone(usuario?.Telefone ?? "");
-    setCnpj(formatCnpj(usuario?.Cnpj ?? ""));
+    setCnpj(formatDocumento(documentoAtual));
     setFotoPerfil(null);
     setFotoOriginal(null);
     setCropSource("");
@@ -251,7 +221,7 @@ export default function Perfil() {
         Nome: nome.trim(),
         Email: email.trim(),
         Telefone: telefoneDigits,
-        ...(cnpjChanged ? { Cnpj: formatCnpj(cnpj) } : {}),
+        ...(cnpjChanged ? { CpfCnpj: normalizeDocumento(cnpj) } : {}),
         FotoPerfil: fotoPerfil,
         FotoOriginal: fotoPerfil ? fotoOriginal : null,
       });
@@ -286,10 +256,7 @@ export default function Perfil() {
           name={usuario?.Nome || t("profile.notProvided")}
           email={usuario?.Email}
           phone={usuario?.Telefone}
-          companyDetails={usuario?.Papel === "EMPRESA" ? {
-            tradeName: usuario.NomeFantasia,
-            cnpj: usuario.Cnpj,
-          } : undefined}
+          document={prestador ? documentoAtual : undefined}
           avatarUrl={getProfileImageUrl(usuario?.FotoPerfil)}
           onPhotoChange={usuario && !loading ? (file) => openModal(file) : undefined}
           action={<button
@@ -361,22 +328,23 @@ export default function Perfil() {
                 placeholder={t("profile.phonePlaceholder")}
               />
             </EntityEditorField>
-            {isEmpresa && (
+            {prestador && (
               <>
-                <EntityEditorField label={t("profile.cnpj")} icon={<FaIdCard />}>
+                <EntityEditorField label="CPF/CNPJ" icon={<FaIdCard />}>
                   <input
                     type="text"
                     inputMode="text"
                     autoComplete="off"
                     value={cnpj}
-                    onChange={(event) => setCnpj(formatCnpj(event.target.value))}
+                    onChange={(event) => setCnpj(event.target.value.toUpperCase())}
+                    onBlur={() => setCnpj(formatDocumento(cnpj))}
                     maxLength={18}
-                    placeholder="00.000.000/0000-00"
+                    placeholder="CPF ou CNPJ"
                     aria-invalid={cnpjChanged && !cnpjValid}
                   />
                 </EntityEditorField>
                 {cnpjChanged && !cnpjValid && (
-                  <EntityEditorError message="Informe um CNPJ válido com 14 caracteres e dígitos verificadores corretos." />
+                  <EntityEditorError message="Informe um CPF ou CNPJ válido, com dígitos verificadores corretos." />
                 )}
               </>
             )}
