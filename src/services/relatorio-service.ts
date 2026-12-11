@@ -1,20 +1,22 @@
 import api from "./api";
 
 export type TipoRelatorio =
-  | "resumo-financeiro"
-  | "servicos-mais-realizados"
-  | "agenda-mensal"
-  | "comparativo-financeiro"
-  | "recorrencia-clientes"
-  | "clientes-sem-retorno"
-  | "perdas-financeiras"
-  | "projecao-faturamento"
-  | "ranking-clientes"
-  | "faturamento-servico"
-  | "horarios-demanda"
+  | "financeiro"
+  | "servicos"
+  | "agenda-e-ocupacao"
+  | "clientes"
   | "desempenho-geral"
-  | "nexo-insights"
-  | "situacao-pagamentos";
+  | "nexo-insights";
+
+export const tiposRelatorio: readonly TipoRelatorio[] = [
+  "financeiro", "servicos", "agenda-e-ocupacao", "clientes", "desempenho-geral", "nexo-insights",
+];
+
+export function relatorioPermitido(tipo: TipoRelatorio, plano: string, acessoAtivo: boolean, relatoriosLiberados: boolean): boolean {
+  if (!acessoAtivo || !relatoriosLiberados || !tiposRelatorio.includes(tipo)) return false;
+  return plano === "PREMIUM" || plano === "GRATIS" ||
+    (plano === "INTERMEDIARIO" && (tipo === "financeiro" || tipo === "servicos"));
+}
 
 export type PeriodoRelatorio = { inicio: string; fim: string };
 

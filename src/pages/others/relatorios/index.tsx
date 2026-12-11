@@ -23,10 +23,14 @@ import { useNotification } from "@/context/NotificationContext";
 import {
   gerarRelatorioPdf,
   nomeArquivoRelatorio,
+  relatorioPermitido,
   type TipoRelatorio,
 } from "@/services/relatorio-service";
 import styles from "./style.module.css";
 import { useLanguage } from "@/context/LanguageContext";
+import { consultarAssinatura, type AssinaturaAtual } from "@/services/assinatura-service";
+import LoadingState from "@/components/loading-state";
+import { usePageRevalidation } from "@/hooks/usePageRevalidation";
 
 const PdfPreview = lazy(() => import("@/components/pdf-preview"));
 
@@ -39,34 +43,14 @@ type RelatorioConfig = {
   tom: "financeiro" | "servicos" | "agenda";
 };
 
-const relatorios: RelatorioConfig[] = [
-  {
-    tipo: "resumo-financeiro",
-    titulo: "Resumo financeiro",
-    descricao: "Faturamento, ticket médio e atendimentos concluídos.",
-    observacao: "Valores por dia no mês selecionado",
-    icone: <FaFileInvoiceDollar aria-hidden="true" />,
-    tom: "financeiro",
-  },
-  {
-    tipo: "servicos-mais-realizados",
-    titulo: "Serviços mais realizados",
-    descricao: "Ranking por quantidade, participação e faturamento.",
-    observacao: "Somente atendimentos concluídos",
-    icone: <FaChartBar aria-hidden="true" />,
-    tom: "servicos",
-  },
-  {
-    tipo: "agenda-mensal",
-    titulo: "Agenda mensal",
-    descricao: "Agendamentos, clientes, profissionais, valores e status.",
-    observacao: "Visão completa do período",
-    icone: <FaCalendarAlt aria-hidden="true" />,
-    tom: "agenda",
-  },
-];
-
-const novosRelatorios = [["comparativo-financeiro","Comparativo financeiro","Financial comparison","Compare a receita com o período anterior.","Compare revenue with the previous period.","financeiro"],["recorrencia-clientes","Recorrência de clientes","Customer recurrence","Clientes novos, recorrentes e sem retorno.","New, returning and inactive customers.","servicos"],["clientes-sem-retorno","Clientes sem retorno","Customers without return","Clientes atendidos anteriormente que não retornaram.","Previously served customers without a return.","servicos"],["perdas-financeiras","Perdas financeiras","Canceled service value","Valores brutos associados aos cancelamentos.","Gross value of canceled services.","financeiro"],["projecao-faturamento","Projeção de faturamento","Revenue projection","Estimativa baseada nos agendamentos futuros.","Estimate based on future bookings.","financeiro"],["ranking-clientes","Ranking de clientes","Customer ranking","Quantidade de atendimentos e valor por cliente.","Appointments and revenue by customer.","servicos"],["faturamento-servico","Faturamento por serviço","Revenue by service","Receita dos serviços concluídos.","Revenue from completed services.","financeiro"],["horarios-demanda","Horários de maior demanda","Peak demand","Distribuição dos agendamentos por dia e hora.","Appointments by weekday and hour.","agenda"],["desempenho-geral","Desempenho geral","Business performance","Indicadores financeiros, operacionais e de clientes.","Financial, operational and customer indicators.","agenda"],["nexo-insights","Nexo Insights","Nexo Insights","Oportunidades e alertas com base nos registros.","Opportunities and alerts based on records.","servicos"],["situacao-pagamentos","Situação dos pagamentos","Payment status","Pagamentos registrados por situação.","Recorded payments by status.","financeiro"]] as const;
+const relatorios = [
+  ["financeiro", "Financeiro", "Financial", "Resumo financeiro, perdas financeiras, projeção de faturamento e situação dos pagamentos.", "Financial summary, canceled service value, revenue projection and payment status.", "financeiro"],
+  ["servicos", "Serviços", "Services", "Serviços mais realizados e faturamento por serviço.", "Most performed services and revenue by service.", "servicos"],
+  ["agenda-e-ocupacao", "Agenda e ocupação", "Calendar and occupancy", "Agenda mensal e horários de maior demanda.", "Monthly calendar and peak demand.", "agenda"],
+  ["clientes", "Clientes", "Customers", "Recorrência, clientes sem retorno e ranking de clientes.", "Recurrence, customers without return and customer ranking.", "servicos"],
+  ["desempenho-geral", "Desempenho geral", "Business performance", "Desempenho geral e comparativo.", "Business performance and comparison.", "agenda"],
+  ["nexo-insights", "Nexo Insights", "Nexo Insights", "Análises inteligentes e oportunidades de melhoria.", "Insights and improvement opportunities.", "agenda"],
+] as const;
 
 function baixarBlob(blob: Blob, nomeArquivo: string) {
   const url = URL.createObjectURL(blob);
@@ -87,19 +71,32 @@ export default function Relatorios() {
   const filter=usePeriodFilter();
   const {ano,mes,intervalo,periodoValido,consultandoDias,dias}=filter;
   const [categoria,setCategoria]=useState("all");
+  const [acesso,setAcesso]=useState<AssinaturaAtual|null>(null);
+  const [acessoErro,setAcessoErro]=useState(false);
+  const rolePermitida = usuario?.Papel === "EMPRESA" || usuario?.Papel === "AUTONOMO";
+  useEffect(() => {
+    let active = true;
+    setAcesso(null); setAcessoErro(false);
+    if (rolePermitida) consultarAssinatura().then(data => { if (active) setAcesso(data); }).catch(() => { if (active) setAcessoErro(true); });
+    return () => { active = false; };
+  }, [usuario?.Id, rolePermitida]);
+  usePageRevalidation(async () => {
+    try { setAcesso(await consultarAssinatura()); setAcessoErro(false); }
+    catch { setAcesso(null); setAcessoErro(true); }
+  }, { enabled: rolePermitida && Boolean(acesso) });
   const [modalOpen, setModalOpen] = useState(false);
   const [relatorioAtivo, setRelatorioAtivo] = useState<RelatorioConfig | null>(null);
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [loadingAction, setLoadingAction] = useState("");
   const [error, setError] = useState("");
 
-  const relatoriosTraduzidos = [...relatorios.map((item, index) => ({...item,
-    titulo: [t("reports.financial"), t("reports.services"), t("reports.monthly")][index],
-    descricao: [t("reports.financialDesc"), t("reports.servicesDesc"), t("reports.monthlyDesc")][index],
-    observacao: [t("reports.financialNote"), t("reports.servicesNote"), t("reports.monthlyNote")][index],
-  })),...novosRelatorios.map(([tipo,pt,en,descPt,descEn,tom]):RelatorioConfig=>({tipo,titulo:lang==="pt"?pt:en,descricao:lang==="pt"?descPt:descEn,observacao:lang==="pt"?"Dados do período selecionado":"Selected period data",tom,icone:tom==="financeiro"?<FaFileInvoiceDollar/>:tom==="agenda"?<FaCalendarAlt/>:<FaChartBar/>}))].filter(r=>categoria==="all"||r.tom===categoria);
-
-  const rolePermitida = usuario?.Papel === "EMPRESA" || usuario?.Papel === "AUTONOMO";
+  const relatoriosTraduzidos: RelatorioConfig[] = relatorios
+    .filter(([tipo]) => acesso && relatorioPermitido(tipo, acesso.Plano, acesso.AcessoAtivo, acesso.RelatoriosLiberados))
+    .map(([tipo,pt,en,descPt,descEn,tom]): RelatorioConfig => ({
+      tipo, titulo: lang === "pt" ? pt : en, descricao: lang === "pt" ? descPt : descEn,
+      observacao: lang === "pt" ? "Dados do período selecionado" : "Selected period data",
+      tom, icone: tom === "financeiro" ? <FaFileInvoiceDollar aria-hidden="true"/> : tom === "agenda" ? <FaCalendarAlt aria-hidden="true"/> : <FaChartBar aria-hidden="true"/>,
+    })).filter(r => categoria === "all" || r.tom === categoria);
   const pageStyle = {
     "--reports-bg": theme.colors.background,
     "--reports-panel": theme.colors.background2,
@@ -133,6 +130,7 @@ export default function Relatorios() {
   }
 
   async function visualizarRelatorio(relatorio: RelatorioConfig) {
+    if (!acesso || !relatorioPermitido(relatorio.tipo, acesso.Plano, acesso.AcessoAtivo, acesso.RelatoriosLiberados)) return;
     setRelatorioAtivo(relatorio);
     setModalOpen(true);
     setPdfBlob(null);
@@ -157,6 +155,7 @@ export default function Relatorios() {
   }
 
   async function baixarRelatorio(relatorio: RelatorioConfig) {
+    if (!acesso || !relatorioPermitido(relatorio.tipo, acesso.Plano, acesso.AcessoAtivo, acesso.RelatoriosLiberados)) return;
     setError("");
     setLoadingAction(`${relatorio.tipo}:download`);
 
@@ -178,7 +177,7 @@ export default function Relatorios() {
   }
 
   function baixarRelatorioAtivo() {
-    if (!pdfBlob || !relatorioAtivo) {
+    if (!pdfBlob || !relatorioAtivo || !acesso || !relatorioPermitido(relatorioAtivo.tipo, acesso.Plano, acesso.AcessoAtivo, acesso.RelatoriosLiberados)) {
       return;
     }
 
@@ -211,12 +210,16 @@ export default function Relatorios() {
     );
   }
 
+  if (!acesso && !acessoErro) return <LoadingState variant="reports" label={t("common.loading")} />;
+  if (acessoErro || !acesso || !acesso.AcessoAtivo || !acesso.RelatoriosLiberados || !["INTERMEDIARIO","PREMIUM","GRATIS"].includes(acesso.Plano))
+    return <main className={styles.container} style={pageStyle}><p role="status">{t("reports.forbidden")}</p></main>;
+
   return (
     <main className={styles.container} style={pageStyle}>
       <section className={styles.pageHeader}>
         <div className={styles.reportFilters}>
           <PeriodFilter filter={filter} disabled={Boolean(loadingAction)}/>
-        <FilterDropdown className={styles.periodField} label={lang==="pt"?"Categoria":"Category"} icon={<FaChartBar/>} value={categoria} onChange={setCategoria} options={[[ "all","Todas","All"],["financeiro","Financeiro","Financial"],["servicos","Clientes e serviços","Customers and services"],["agenda","Operacional e gerencial","Operations and management"]].map(([value,pt,en])=>({value,label:lang==="pt"?pt:en}))}/>
+        <FilterDropdown className={styles.periodField} label={lang==="pt"?"Categoria":"Category"} icon={<FaChartBar/>} value={categoria} onChange={setCategoria} options={[[ "all","Todas","All"],["financeiro","Financeiro","Financial"],["servicos","Clientes e serviços","Customers and services"],["agenda","Operacional e gerencial","Operations and management"]].filter(([value])=>value!=="agenda"||acesso.Plano!=="INTERMEDIARIO").map(([value,pt,en])=>({value,label:lang==="pt"?pt:en}))}/>
         </div>
       </section>
 
@@ -236,7 +239,7 @@ export default function Relatorios() {
                 <span className={styles.pdfBadge}>PDF</span>
               </header>
               <div className={styles.cardContent}>
-                <h2>{relatorio.tipo==="agenda-mensal"&&intervalo?(lang==="pt"?"Agenda do período":"Calendar by period"):relatorio.titulo}</h2>
+                <h2>{relatorio.titulo}</h2>
                 <p>{relatorio.descricao}</p>
                 <small>{relatorio.observacao}</small>
               </div>
@@ -267,7 +270,7 @@ export default function Relatorios() {
         })}
       </section>
 
-      {modalOpen && relatorioAtivo && (
+      {modalOpen && relatorioAtivo && relatorioPermitido(relatorioAtivo.tipo, acesso.Plano, acesso.AcessoAtivo, acesso.RelatoriosLiberados) && (
         <div
           className={styles.modalBackdrop}
           role="presentation"
