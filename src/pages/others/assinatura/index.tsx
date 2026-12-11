@@ -219,12 +219,20 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
               </p>
               <p className={styles.price}>{reais.format(plano.valor)} <small>/{t("subscription.month")}</small></p>
               <ul className={styles.features}>
-                <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> {plano.id === "PREMIUM" ? t("subscription.allServices") : `${plano.id === "ESSENCIAL" ? 4 : 8} ${t("subscription.services").toLowerCase()}`}</li>
-                <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /><span className={styles.companyFeature}><span>{`${plano.id === "ESSENCIAL" ? 2 : plano.id === "INTERMEDIARIO" ? 4 : 10} ${t("subscription.professionals")}`}</span><span className={styles.companyBadge}>{t("subscription.companyOnly")}</span></span></li>
+                <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> {plano.id === "PREMIUM" ? t("subscription.allServices") : `${texto("Até", "Up to")} ${plano.id === "ESSENCIAL" ? 4 : 8} ${t("subscription.services").toLowerCase()}`}</li>
+                <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /><span className={styles.companyFeature}><span>{`${texto("Até", "Up to")} ${plano.id === "ESSENCIAL" ? 2 : plano.id === "INTERMEDIARIO" ? 4 : 10} ${t("subscription.professionals")}`}</span><span className={styles.companyBadge}>{t("subscription.companyOnly")}</span></span></li>
                 {plano.relatorios && (
                   <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{t("subscription.reports")}</span></li>
                 )}
-                <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> {t("subscription.agenda")}</li>
+                {plano.id === "ESSENCIAL" ? (
+                  <>
+                    <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{texto("Agenda e agendamentos", "Calendar and appointments")}</span></li>
+                    <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{texto("Gestão de serviços", "Service management")}</span></li>
+                    <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{texto("Gestão de profissionais", "Professional management")}</span></li>
+                  </>
+                ) : (
+                  <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> {t("subscription.agenda")}</li>
+                )}
                 {plano.id === "PREMIUM" && (
                   <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{t("subscription.metrics")}</span></li>
                 )}
