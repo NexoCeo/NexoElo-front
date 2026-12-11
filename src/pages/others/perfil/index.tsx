@@ -70,13 +70,14 @@ export default function Perfil() {
   const prestador = isEmpresa || usuario?.Papel === "AUTONOMO";
   const nomeFantasiaAtual = (isEmpresa ? usuario?.NomeFantasia?.trim() || usuario?.Nome : usuario?.Nome) ?? "";
   const nomeFantasiaChanged = isEmpresa && nome.trim() !== nomeFantasiaAtual.trim();
-  const razaoChanged = isEmpresa && razaoSocial.trim() !== (usuario?.RazaoSocial ?? "").trim();
+  const razaoAtual = usuario?.RazaoSocial?.trim() || usuario?.Nome || "";
+  const razaoChanged = isEmpresa && razaoSocial.trim() !== razaoAtual.trim();
   const documentoAtual = usuario?.CpfCnpj ?? usuario?.Cnpj ?? "";
   const cnpjChanged = prestador && normalizeDocumento(cnpj) !== normalizeDocumento(documentoAtual);
   const cnpjValid = !cnpjChanged || documentoValido(cnpj);
   const canSubmit =
     nome.trim().length > 0 &&
-    (!isEmpresa || (nome.trim().length <= 200 && razaoSocial.trim().length <= 255)) &&
+    (!isEmpresa || (nome.trim().length <= 200 && razaoSocial.trim().length > 0 && razaoSocial.trim().length <= 100)) &&
     emailPattern.test(email.trim()) &&
     (!telefoneDigits || (telefoneDigits.length >= 10 && telefoneDigits.length <= 11)) &&
     cnpjValid &&
@@ -141,7 +142,7 @@ export default function Perfil() {
   // O mesmo fluxo de edição é utilizado por EMPRESA, AUTONOMO e PROFISSIONAL.
   function openModal(selectedPhoto?: File) {
     setNome(nomeFantasiaAtual);
-    setRazaoSocial(usuario?.RazaoSocial ?? "");
+    setRazaoSocial(razaoAtual);
     setEmail(usuario?.Email ?? "");
     setTelefone(usuario?.Telefone ?? "");
     setCnpj(formatDocumento(documentoAtual));
@@ -225,7 +226,7 @@ export default function Perfil() {
     try {
       setSaving(true);
       const updated = await atualizarPerfilUsuario(usuario.Id, {
-        Nome: isEmpresa && !nomeFantasiaChanged ? usuario.Nome : nome.trim(),
+        Nome: isEmpresa ? razaoSocial.trim() : nome.trim(),
         ...(nomeFantasiaChanged ? { NomeFantasia: nome.trim() } : {}),
         ...(razaoChanged ? { RazaoSocial: razaoSocial.trim() } : {}),
         Email: email.trim(),
@@ -325,7 +326,7 @@ export default function Perfil() {
             {isEmpresa && (
               <EntityEditorField label={lang === "pt" ? "Razão social" : "Legal name"} icon={<FaUser />}>
                 <input type="text" value={razaoSocial} onChange={event => setRazaoSocial(event.target.value)}
-                  maxLength={255} placeholder={lang === "pt" ? "Informe a razão social" : "Enter legal name"} />
+                  maxLength={100} placeholder={lang === "pt" ? "Informe a razão social" : "Enter legal name"} />
               </EntityEditorField>
             )}
             {prestador && (

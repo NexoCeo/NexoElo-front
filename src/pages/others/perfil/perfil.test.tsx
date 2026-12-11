@@ -107,7 +107,7 @@ describe("Perfil", () => {
 
     await waitFor(() => {
       expect(mocks.atualizarPerfilUsuario).toHaveBeenCalledWith(7, {
-        Nome: "Empresa Renovada",
+        Nome: "Empresa Teste Ltda",
         NomeFantasia: "Empresa Renovada",
         Email: "renovada@mail.com",
         Telefone: "27999999999",
@@ -223,7 +223,7 @@ describe("Perfil", () => {
     const dialog=screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Razão social"),{target:{value:"Outra Razão Ltda"}});
     fireEvent.click(within(dialog).getByRole("button",{name:"Salvar alterações"}));
-    await waitFor(()=>expect(mocks.atualizarPerfilUsuario).toHaveBeenCalledWith(7,expect.objectContaining({Nome:"Empresa Teste",RazaoSocial:"Outra Razão Ltda"})));
+    await waitFor(()=>expect(mocks.atualizarPerfilUsuario).toHaveBeenCalledWith(7,expect.objectContaining({Nome:"Outra Razão Ltda",RazaoSocial:"Outra Razão Ltda"})));
     expect(mocks.atualizarPerfilUsuario.mock.calls[0][1]).not.toHaveProperty("NomeFantasia");
   });
   it("identifica documento ausente sem inventar valor",async()=>{

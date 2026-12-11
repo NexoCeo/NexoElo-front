@@ -35,7 +35,8 @@ export default function Header({ isMenuOpen, toggleMenu }: HeaderProps) {
   const [trialExpiredOpen, setTrialExpiredOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
   const fotoUrl = getProfileImageUrl(usuario?.FotoPerfil);
-  const primeiroNome = usuario?.Nome?.trim().split(/\s+/)[0] || t("header.account");
+  const nomeExibicao = usuario?.Papel === "EMPRESA" ? usuario.NomeFantasia?.trim() || usuario.Nome : usuario?.Nome;
+  const primeiroNome = nomeExibicao?.trim().split(/\s+/)[0] || t("header.account");
   const papel = usuario?.Papel?.toUpperCase();
   const canShowFindMe = papel === "EMPRESA" || papel === "AUTONOMO";
 
