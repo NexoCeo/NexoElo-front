@@ -167,6 +167,20 @@ function AppointmentCard({
   const paymentMethodText = appointment.MetodoPagamento === "PRESENCIAL"
     ? "Pagamento presencial"
     : appointment.MetodoPagamento === "ONLINE" ? "Pagamento online" : null;
+  const paymentStatus = appointment.StatusPagamento?.trim().toUpperCase() ||
+    (appointment.MetodoPagamento === "PRESENCIAL" ? "PENDENTE" : "NAO_INICIADO");
+  const paymentLabels: Record<string, {label:string; tone:string}> = {
+    PAGO:{label:"Pago",tone:"success"},
+    PENDENTE:{label:"Pendente",tone:"pending"},
+    NAO_INICIADO:{label:"Não confirmado",tone:"pending"},
+    FALHOU:{label:"Pagamento não confirmado",tone:"error"},
+    CANCELADO:{label:"Cancelado",tone:"neutral"},
+    ESTORNO_PENDENTE:{label:"Estorno em processamento",tone:"pending"},
+    ESTORNO_FALHOU:{label:"Estorno requer atenção",tone:"error"},
+    REEMBOLSADO:{label:"Estornado",tone:"success"},
+  };
+  const badge=paymentLabels[paymentStatus]??{label:"Não confirmado",tone:"pending"};
+  const paymentBadge=<span className={styles.paymentBadge} data-tone={badge.tone}>{badge.label}</span>;
   const canResumeOnline = isScheduled(appointment) &&
     appointment.MetodoPagamento === "ONLINE" &&
     appointment.StatusPagamento === "PENDENTE";
@@ -265,6 +279,7 @@ function AppointmentCard({
                     <FaCreditCard aria-hidden="true" />
                   </button>
                 )}
+                {paymentBadge}
               </div>
             )}
 
@@ -360,6 +375,7 @@ function AppointmentCard({
               <FaCreditCard aria-hidden="true" />
             </button>
           )}
+          {paymentBadge}
         </div>
       )}
 
@@ -496,7 +512,9 @@ export default function ClienteFinalHome() {
     };
   }, [loadAppointments, cliente?.Id]);
 
-  usePageRevalidation(() => loadAppointments(true), { enabled: Boolean(cliente?.Id) && updatingId === null, pollIntervalMs: 0 });
+  const pagamentoEmAndamento = appointments.some(item => item.StatusPagamento === "ESTORNO_PENDENTE" ||
+    (isScheduled(item) && item.MetodoPagamento === "ONLINE" && item.StatusPagamento === "PENDENTE"));
+  usePageRevalidation(() => loadAppointments(true), { enabled: Boolean(cliente?.Id) && updatingId === null, pollIntervalMs: pagamentoEmAndamento ? 15000 : 0 });
 
   const upcomingAppointments = useMemo(
     () => appointments.filter(isUpcoming).sort(
@@ -751,7 +769,9 @@ export default function ClienteFinalHome() {
         type: "success",
         title: status === "CANCELADO" ? "Agendamento cancelado" : "Agendamento concluído",
         message: status === "CANCELADO"
-          ? "O horário foi liberado e seu histórico foi atualizado."
+          ? updated.StatusPagamento === "ESTORNO_PENDENTE"
+            ? "O horário foi liberado. O cancelamento do pagamento ou estorno integral está em processamento; acompanhe pelo histórico."
+            : "O horário foi liberado e seu histórico foi atualizado."
           : "O atendimento foi marcado como concluído.",
       });
     } catch (statusError) {

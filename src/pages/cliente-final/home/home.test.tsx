@@ -139,13 +139,13 @@ describe("ClienteFinalHome", () => {
 
     expect(await screen.findByText("Corte")).toBeInTheDocument();
     expect(screen.getByTestId("appointment-payment-status")).toHaveTextContent("Pagamento presencial");
-    expect(screen.queryByText("Pagamento presencial pendente")).not.toBeInTheDocument();
+    expect(screen.getByTestId("appointment-payment-status")).toHaveTextContent("Pendente");
     expect(screen.queryByTestId("appointment-payment-slot")).not.toBeInTheDocument();
     expect(mocks.consultarPagamentoAgendamento).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Cancelar agendamento de Corte" })).toBeInTheDocument();
   });
 
-  it("exibe apenas o método online e mantém a ação de retomar pagamento pendente", async () => {
+  it("exibe o método online e status pendente, mantendo a ação de retomar pagamento", async () => {
     const appointments = await mocks.listarHistoricoAgendamentos();
     mocks.listarHistoricoAgendamentos.mockResolvedValue(appointments.map((item: { Id: number }) =>
       item.Id === 12 ? { ...item, MetodoPagamento: "ONLINE", StatusPagamento: "PENDENTE" } : item));
@@ -155,8 +155,23 @@ describe("ClienteFinalHome", () => {
     </MemoryRouter>);
     expect(await screen.findByText("Corte")).toBeInTheDocument();
     expect(screen.getByTestId("appointment-payment-status")).toHaveTextContent("Pagamento online");
-    expect(screen.queryByText("Pagamento online pendente")).not.toBeInTheDocument();
+    expect(screen.getByTestId("appointment-payment-status")).toHaveTextContent("Pendente");
     expect(screen.getByRole("button", { name: "Continuar pagamento online" })).toBeInTheDocument();
+    expect(mocks.consultarPagamentoAgendamento).not.toHaveBeenCalled();
+  });
+
+  it("exibe Pago para cobrança confirmada e não oferece pagar novamente", async () => {
+    const appointments = await mocks.listarHistoricoAgendamentos();
+    mocks.listarHistoricoAgendamentos.mockResolvedValue(appointments.map((item: { Id: number }) =>
+      item.Id === 12 ? { ...item, MetodoPagamento: "ONLINE", StatusPagamento: "PAGO" } : item));
+
+    render(<MemoryRouter initialEntries={["/cliente-final/home"]}>
+      <ClienteFinalHome />
+    </MemoryRouter>);
+    expect(await screen.findByText("Corte")).toBeInTheDocument();
+    expect(screen.getByTestId("appointment-payment-status")).toHaveTextContent("Pagamento online");
+    expect(screen.getByTestId("appointment-payment-status")).toHaveTextContent("Pago");
+    expect(screen.queryByRole("button", { name: "Continuar pagamento online" })).not.toBeInTheDocument();
     expect(mocks.consultarPagamentoAgendamento).not.toHaveBeenCalled();
   });
 

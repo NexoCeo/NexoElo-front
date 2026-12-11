@@ -108,7 +108,7 @@ export async function iniciarPagamentoOnline(agendamentoId: number, meio?: MeioO
   window.location.assign(url.href);
 }
 export type EstadoPagamento = {
-  status: "NAO_INICIADO" | "PENDENTE" | "PAGO" | "FALHOU" | "REEMBOLSADO";
+  status: "NAO_INICIADO" | "PENDENTE" | "PAGO" | "FALHOU" | "REEMBOLSADO" | "CANCELADO" | "ESTORNO_PENDENTE" | "ESTORNO_FALHOU";
   metodo?: "PRESENCIAL" | "ONLINE";
   valor: number;
 };

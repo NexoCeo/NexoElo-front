@@ -1303,3 +1303,9 @@
   outline: 2px solid var(--theme-primary-text);
   outline-offset: 2px;
 }
+
+.paymentBadge{display:inline-flex;align-items:center;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;line-height:1.25;white-space:normal;border:1px solid transparent}
+.paymentStatus .paymentBadge[data-tone=success]{color:#18bfa0;background:rgba(18,185,148,.10);border-color:rgba(18,185,148,.28)}
+.paymentStatus .paymentBadge[data-tone=pending]{color:var(--theme-warning-text,#b7791f);background:rgba(234,179,8,.10);border-color:rgba(234,179,8,.25)}
+.paymentStatus .paymentBadge[data-tone=error]{color:var(--theme-error-text,#dc2626);background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.24)}
+.paymentStatus .paymentBadge[data-tone=neutral]{color:var(--theme-text-muted);background:var(--theme-surface-muted);border-color:var(--theme-bottom)}
