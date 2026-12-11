@@ -119,7 +119,14 @@ export async function gerarCartaoAgenda(svg: SVGSVGElement, name: string, photoU
 
     // Provider identity, including the actual profile picture when available.
     round(220,105,1060,260,54);ctx.fillStyle="#ffffff";ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=gradient(220,105,1280,365);ctx.stroke();
-    const px=263,py=137,ps=196;
+    const py=137,ps=196, identityGap=37, nameMaxWidth=705;
+    let nameSize=88; font(750,nameSize);
+    while(nameSize>38 && ctx.measureText(name).width>nameMaxWidth){nameSize-=2;font(750,nameSize);}
+    const nameWidth=Math.min(ctx.measureText(name).width,nameMaxWidth);
+    const identityWidth=ps+identityGap*2+nameWidth;
+    const px=(W-identityWidth)/2;
+    const identityDivider=px+ps+identityGap;
+    const nameX=identityDivider+identityGap;
     ctx.save();round(px,py,ps,ps,40);ctx.clip();ctx.fillStyle="#e0f5f2";ctx.fillRect(px,py,ps,ps);
     if(photo){
       const ratio=Math.max(ps/photo.naturalWidth,ps/photo.naturalHeight);
@@ -129,10 +136,9 @@ export async function gerarCartaoAgenda(svg: SVGSVGElement, name: string, photoU
       const initials=name.trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toUpperCase()).join("");
       text(initials||"N",px+ps/2,py+ps/2,72,750,"#087e79");
     }
-    ctx.restore();line(496,150,496,320,INK,3);
-    ctx.textAlign="left";let nameSize=88; font(750,nameSize);
-    while(nameSize>38 && ctx.measureText(name).width>705){nameSize-=2;font(750,nameSize);}
-    text(name,535,235,nameSize,750,INK,705);ctx.textAlign="center";
+    ctx.restore();line(identityDivider,150,identityDivider,320,INK,3);
+    ctx.textAlign="left";
+    text(name,nameX,235,nameSize,750,INK,nameMaxWidth);ctx.textAlign="center";
 
     // Main message: split heading to match the two-tone reference.
     font(800,100);
@@ -187,12 +193,25 @@ export async function gerarCartaoAgenda(svg: SVGSVGElement, name: string, photoU
     benefit(1052,"Mais","praticidade","#08b794",2);
 
     // Official assets used by the application, not generated lookalike logos.
-    if(elo)contain(elo,180,1913,112,112);
-    if(ceo)contain(ceo,805,1913,112,112);
-    ctx.textAlign="left";text("NexoElo",elo?305:180,1970,66,800,INK,370);
-    text("NexoCeo",ceo?930:805,1955,62,750,INK,420);
-    text("Atenda. Agende. Cresça.",ceo?930:805,2011,27,500,"#079c85",420);ctx.textAlign="center";
-    line(750,1905,750,2040,"#b5c5d1",3);
+    const brandIconSize=112, brandIconGap=13, brandDividerGap=32;
+    const eloIconWidth=elo?brandIconSize+brandIconGap:0;
+    const ceoIconWidth=ceo?brandIconSize+brandIconGap:0;
+    font(800,66);
+    const eloWidth=eloIconWidth+Math.min(ctx.measureText("NexoElo").width,370);
+    font(750,62);
+    const ceoNameWidth=Math.min(ctx.measureText("NexoCeo").width,420);
+    font(500,27);
+    const ceoTaglineWidth=Math.min(ctx.measureText("Atenda. Agende. Cresça.").width,420);
+    const ceoWidth=ceoIconWidth+Math.max(ceoNameWidth,ceoTaglineWidth);
+    const brandStart=(W-eloWidth-ceoWidth-2*brandDividerGap)/2;
+    const brandDivider=brandStart+eloWidth+brandDividerGap;
+    const ceoStart=brandDivider+brandDividerGap;
+    if(elo)contain(elo,brandStart,1913,brandIconSize,brandIconSize);
+    if(ceo)contain(ceo,ceoStart,1913,brandIconSize,brandIconSize);
+    ctx.textAlign="left";text("NexoElo",brandStart+eloIconWidth,1970,66,800,INK,370);
+    text("NexoCeo",ceoStart+ceoIconWidth,1955,62,750,INK,420);
+    text("Atenda. Agende. Cresça.",ceoStart+ceoIconWidth,2011,27,500,"#079c85",420);ctx.textAlign="center";
+    line(brandDivider,1905,brandDivider,2040,"#b5c5d1",3);
     round(485,2070,530,70,35);ctx.strokeStyle=gradient(485,2070,1015,2140);ctx.lineWidth=3;ctx.stroke();
     text("nexoceo.com.br",750,2105,35,600,INK);
     line(260,2105,452,2105,"#1599d8");line(1048,2105,1240,2105,"#1599d8");
