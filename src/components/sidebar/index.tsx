@@ -7,7 +7,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useUser } from "@/context/UserContext";
 import { getRoleBasePath } from "@/routes/role-paths";
-import { consultarAssinatura } from "@/services/assinatura-service";
+import { consultarAssinatura, ASSINATURA_ATUALIZADA } from "@/services/assinatura-service";
 import logoNexoCeo from "@/assets/logoNexoCeo.png";
 
 interface SidebarProps {
@@ -21,6 +21,12 @@ export default function Sidebar({ isMenuOpen, closeMenu }: SidebarProps) {
   const footerEnglish = lang === "en";
   const { usuario } = useUser();
   const navRef = useRef<HTMLElement>(null);
+  const [subscriptionVersion, setSubscriptionVersion] = useState(0);
+  useEffect(() => {
+    const refresh = () => setSubscriptionVersion(v => v + 1);
+    window.addEventListener(ASSINATURA_ATUALIZADA, refresh);
+    return () => window.removeEventListener(ASSINATURA_ATUALIZADA, refresh);
+  }, []);
   const location = useLocation();
   const [expandedGroup, setExpandedGroup] = useState<"analytics" | "settings" | null>(null);
   const analyticsExpanded = expandedGroup === "analytics";
@@ -48,7 +54,7 @@ export default function Sidebar({ isMenuOpen, closeMenu }: SidebarProps) {
       }
     }).catch(() => { if (active) { setRelatoriosLiberados(false); setAnaliseLiberada(false); setWhatsAppLiberado(false); } });
     return () => { active = false; };
-  }, [usuario?.Papel, usuario?.Id]);
+  }, [usuario?.Papel, usuario?.Id, subscriptionVersion]);
   const basePath = getRoleBasePath(usuario?.Papel);
   const analyticsPath = `${basePath}/analise-dados`;
   const whatsappPath = `${analyticsPath}/whatsapp-business`;

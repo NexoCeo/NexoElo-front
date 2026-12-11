@@ -11,6 +11,7 @@ export interface AssinaturaAtual {
   LimiteProfissionais: number;
   DataFim: string | null;
   Status: string;
+  SincronizacaoPendente?: boolean;
   ServicosCadastrados: number;
   ProfissionaisVinculados: number;
 }
@@ -27,10 +28,20 @@ export async function consultarAssinatura() {
   return { ...data, Plano: normalizarPlanoAssinatura(data.Plano) };
 }
 
+export const ASSINATURA_ATUALIZADA = "nexoelo:assinatura-atualizada";
+export function assinaturaPagaAtiva(data: AssinaturaAtual): boolean {
+  return data.AcessoAtivo && ["ESSENCIAL", "INTERMEDIARIO", "PREMIUM"].includes(data.Plano);
+}
+export function avisarAssinaturaAtualizada() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(ASSINATURA_ATUALIZADA));
+}
+
 // Recupera uma assinatura já paga diretamente na Stripe, sem criar cobrança.
 export async function sincronizarAssinatura(): Promise<AssinaturaAtual> {
   const { data } = await api.post<AssinaturaAtual>("Assinatura/sincronizar");
-  return { ...data, Plano: normalizarPlanoAssinatura(data.Plano) };
+  const atual = { ...data, Plano: normalizarPlanoAssinatura(data.Plano) };
+  if (assinaturaPagaAtiva(atual)) avisarAssinaturaAtualizada();
+  return atual;
 }
 
 export async function iniciarCheckout(usuarioId: number, plano: "ESSENCIAL" | "INTERMEDIARIO" | "PREMIUM") {

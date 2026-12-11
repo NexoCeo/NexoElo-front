@@ -6,7 +6,7 @@ import { FaCheck, FaShieldAlt } from "react-icons/fa";
 import { LuCalendarDays, LuZap, LuCrown } from "react-icons/lu";
 import { useUser } from "@/context/UserContext";
 import { useNotification } from "@/context/NotificationContext";
-import { consultarAssinatura, sincronizarAssinatura, iniciarCheckout, alterarPlano, atualizarRecursosAtivos, listarRecursosPlano, abrirPortal, planos, type AssinaturaAtual, type RecursoPlano } from "@/services/assinatura-service";
+import { consultarAssinatura, sincronizarAssinatura, assinaturaPagaAtiva, avisarAssinaturaAtualizada, iniciarCheckout, alterarPlano, atualizarRecursosAtivos, listarRecursosPlano, abrirPortal, planos, type AssinaturaAtual, type RecursoPlano } from "@/services/assinatura-service";
 import styles from "./style.module.css";
 import Modal from "@/components/modal";
 import LoadingState from "@/components/loading-state";
@@ -33,6 +33,7 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
   const mostrarPlanos = publicView || internalPlans;
   const [pending, setPending] = useState("");
   const [syncFailed, setSyncFailed] = useState(false);
+  const [confirmandoPagamento, setConfirmandoPagamento] = useState(false);
   const [destino, setDestino] = useState<"ESSENCIAL" | "INTERMEDIARIO" | "PREMIUM" | null>(null);
   const [recursos, setRecursos] = useState<RecursoPlano[]>([]);
   const [selecionados, setSelecionados] = useState<string[]>([]);
@@ -42,34 +43,65 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
 
   useEffect(() => {
     let active = true;
+    let retryTimer: number | undefined;
+    let stopDelay: (() => void) | undefined;
+    const wait = (ms: number) => new Promise<void>(resolve => {
+      stopDelay = resolve;
+      retryTimer = window.setTimeout(resolve, ms);
+    });
     if (publicView && !usuario?.Id) { setLoading(false); return; }
-    consultarAssinatura()
-      .then(async data => {
+    setLoading(true);
+    setSyncFailed(false);
+    setConfirmandoPagamento(false);
+    async function carregar() {
+      try {
+        const data = await consultarAssinatura();
         if (!active) return;
-        if (checkoutConcluido && usuario?.Id && (data.Plano === "GRATIS" || data.Plano === "SEM_PLANO")) {
+        setAssinatura(data);
+        const recuperar = Boolean(usuario?.Id && !assinaturaPagaAtiva(data) &&
+          (checkoutConcluido || data.SincronizacaoPendente));
+        if (!recuperar) {
+          if (checkoutConcluido && assinaturaPagaAtiva(data)) avisarAssinaturaAtualizada();
+          return;
+        }
+        setConfirmandoPagamento(true);
+        setLoading(false);
+        // First check immediately, then retry briefly while the Stripe payment
+        // settles. Stay below the API limit of five synchronizations/minute.
+        for (const delay of [0, 2500, 5000, 10000]) {
+          if (delay) await wait(delay);
+          if (!active) return;
           try {
             const atual = await sincronizarAssinatura();
-            if (active) { setAssinatura(atual); setSyncFailed(false); }
-            return;
-          } catch {
-            if (active) { setSyncFailed(true); showNotification({
-              type: "warning",
-              title: texto("Assinatura não sincronizada", "Subscription not synchronized"),
-              message: texto("Não foi possível consultar a Stripe. Se já pagou, não contrate novamente; atualize esta página.", "Unable to check Stripe. If you already paid, do not subscribe again; refresh this page.")
-            }); }
+            if (!active) return;
+            setAssinatura(atual);
+            if (assinaturaPagaAtiva(atual)) {
+              setSyncFailed(false);
+              if (checkoutConcluido) {
+                showNotification({ type: "success", title: lang === "pt" ? "Assinatura confirmada" : "Subscription confirmed", message: lang === "pt" ? "Seu plano já está ativo." : "Your plan is now active." });
+              }
+              return;
+            }
+          } catch (error) {
+            if (!active) return;
+            if (isAxiosError(error) && [401, 403, 429].includes(error.response?.status ?? 0)) break;
           }
         }
-        if (active) setAssinatura(data);
-      })
-      .catch(() => { if (active) showNotification({ type: "error", title: t("subscription.title"), message: t("subscription.failedLoad") }); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+        if (active && checkoutConcluido) setSyncFailed(true);
+      } catch {
+        if (active) showNotification({ type: "error", title: t("subscription.title"), message: t("subscription.failedLoad") });
+      } finally {
+        if (active) { setLoading(false); setConfirmandoPagamento(false); }
+      }
+    }
+    void carregar();
+    return () => { active = false; if (retryTimer !== undefined) window.clearTimeout(retryTimer); stopDelay?.(); };
   }, [showNotification, publicView, usuario?.Id, checkoutConcluido]);
 
   usePageRevalidation(async () => {
     if (publicView && !usuario?.Id) return;
-    try { setAssinatura(await consultarAssinatura()); } catch { /* keep last known subscription */ }
-  }, { enabled: (Boolean(usuario?.Id) || !publicView) && !loading && !pending && !confirmacao && !editandoRecursos });
+    try { const atual = await consultarAssinatura(); setAssinatura(atual); if (assinaturaPagaAtiva(atual) && assinatura && !assinaturaPagaAtiva(assinatura)) avisarAssinaturaAtualizada(); } catch { /* keep last known subscription */ }
+  }, { enabled: (Boolean(usuario?.Id) || !publicView) && !loading && !pending && !confirmandoPagamento && !confirmacao && !editandoRecursos, pollIntervalMs: assinatura?.SincronizacaoPendente || checkoutConcluido ? 5000 : 60000 });
 
   async function executar(chave: string, acao: () => Promise<void>) {
     setPending(chave);
@@ -83,10 +115,10 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
     } finally { setPending(""); }
   }
 
-  const pagamentoAConfirmar = Boolean(usuario?.Id && assinatura && (assinatura.Plano === "GRATIS" || assinatura.Plano === "SEM_PLANO") && (checkoutConcluido || syncFailed));
+  const pagamentoAConfirmar = Boolean(usuario?.Id && assinatura && (assinatura.Plano === "GRATIS" || assinatura.Plano === "SEM_PLANO") && (checkoutConcluido || syncFailed || confirmandoPagamento));
 
   async function confirmarPagamentoExistente() {
-    if (!usuario?.Id || pending) return;
+    if (!usuario?.Id || pending || confirmandoPagamento) return;
     setPending("sincronizar");
     try {
       const atual = await sincronizarAssinatura();
@@ -178,11 +210,15 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
                 {texto("Gerenciar pagamentos", "Manage payments")}
               </button>
             )}
+            {assinatura && !assinaturaPagaAtiva(assinatura) && <button type="button" className={styles.secondaryButton} disabled={confirmandoPagamento || Boolean(pending)} onClick={() => void confirmarPagamentoExistente()}>
+              {confirmandoPagamento || pending === "sincronizar" ? texto("Confirmando pagamento…", "Confirming payment…") : texto("Verificar pagamento", "Verify payment")}
+            </button>}
             <button type="button" className={styles.viewPlansButton} onClick={() => navigate(roleBase + "/assinatura/planos")}>
               {texto("Ver planos", "View plans")}
             </button>
           </div>
         </div>
+        {confirmandoPagamento && <p role="status" className={styles.description}>{texto("Confirmando sua assinatura com a Stripe…", "Confirming your subscription with Stripe…")}</p>}
         <div className={styles.managementStats}>
           <div className={styles.managementStat}>
             <span>{texto("Plano contratado", "Current plan")}</span>
@@ -191,7 +227,7 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
           <div className={styles.managementStat}>
             <span>{texto("Situação do acesso", "Access status")}</span>
             <strong className={assinatura?.AcessoAtivo ? styles.active : styles.inactive}>
-              {assinatura ? (assinatura.AcessoAtivo ? t("subscription.active") : t("subscription.suspended")) : "—"}
+              {confirmandoPagamento && assinatura && !assinaturaPagaAtiva(assinatura) ? texto("Confirmando pagamento", "Confirming payment") : assinatura ? (assinatura.AcessoAtivo ? t("subscription.active") : t("subscription.suspended")) : "—"}
             </strong>
           </div>
           <div className={styles.managementStat}>
@@ -276,7 +312,7 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
           );
         })}
           </div>
-          <p className={styles.note}>{t("subscription.freeNote")}{usuario?.Id && assinatura && (assinatura.Plano === "GRATIS" || assinatura.Plano === "SEM_PLANO") && <>{" "}<button type="button" disabled={Boolean(pending)} onClick={() => void confirmarPagamentoExistente()} style={{font:"inherit",color:"var(--theme-primary-text)",background:"none",border:0,padding:0,textDecoration:"underline",cursor:"pointer"}}>{pending === "sincronizar" ? texto("Consultando pagamento…", "Checking payment…") : texto("Já paguei — verificar assinatura", "Already paid — verify subscription")}</button>{pagamentoAConfirmar && <>{" "}{texto("Pagamento a confirmar. Não contrate novamente.", "Payment awaiting confirmation. Do not subscribe again.")}</>}</>}</p>
+          <p className={styles.note}>{t("subscription.freeNote")}{usuario?.Id && assinatura && (assinatura.Plano === "GRATIS" || assinatura.Plano === "SEM_PLANO") && <>{" "}<button type="button" disabled={Boolean(pending) || confirmandoPagamento} onClick={() => void confirmarPagamentoExistente()} style={{font:"inherit",color:"var(--theme-primary-text)",background:"none",border:0,padding:0,textDecoration:"underline",cursor:"pointer"}}>{confirmandoPagamento || pending === "sincronizar" ? texto("Consultando pagamento…", "Checking payment…") : texto("Já paguei — verificar assinatura", "Already paid — verify subscription")}</button>{pagamentoAConfirmar && <>{" "}{texto("Pagamento a confirmar. Não contrate novamente.", "Payment awaiting confirmation. Do not subscribe again.")}</>}</>}</p>
         </section>
       )}
       {destino && (() => {

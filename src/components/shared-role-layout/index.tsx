@@ -5,7 +5,7 @@ import { FaHome, FaCalendarAlt, FaTools, FaUsers, FaThLarge, FaChartPie, FaFileA
 import { useUser } from "@/context/UserContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { getRoleBasePath } from "@/routes/role-paths";
-import { consultarAssinatura } from "@/services/assinatura-service";
+import { consultarAssinatura, ASSINATURA_ATUALIZADA } from "@/services/assinatura-service";
 import Header from "@/components/header";
 import SupportWidget from "@/components/support-widget";
 import Sidebar from "@/components/sidebar";
@@ -26,6 +26,12 @@ function MobileNavigation() {
   const [expandedGroup, setExpandedGroup] = useState<string | null | undefined>(undefined);
   const [access, setAccess] = useState({ reports: false, analytics: false, whatsapp: false });
   const menuRef = useRef<HTMLDivElement>(null);
+  const [subscriptionVersion, setSubscriptionVersion] = useState(0);
+  useEffect(() => {
+    const refresh = () => setSubscriptionVersion(v => v + 1);
+    window.addEventListener(ASSINATURA_ATUALIZADA, refresh);
+    return () => window.removeEventListener(ASSINATURA_ATUALIZADA, refresh);
+  }, []);
 
   useEffect(() => {
     setMoreOpen(false);
@@ -44,7 +50,7 @@ function MobileNavigation() {
       });
     }).catch(() => { if (active) setAccess({ reports: false, analytics: false, whatsapp: false }); });
     return () => { active = false; };
-  }, [manager, usuario?.Id]);
+  }, [manager, usuario?.Id, subscriptionVersion]);
   useEffect(() => {
     if (!moreOpen) return;
     const onOutside = (event: PointerEvent) => {
