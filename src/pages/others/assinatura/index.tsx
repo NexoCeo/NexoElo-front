@@ -145,7 +145,7 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
   if (loading && !publicView) return <LoadingState variant="subscription" label={t("common.loading")} />;
 
   return (
-    <main className={styles.page}>
+    <main className={`${styles.page} ${internalPlans ? styles.internalPage : ""}`}>
       {!publicView && !internalPlans && <section className={styles.management} aria-label={texto("Gerenciamento da assinatura", "Subscription management")}>
         <div className={styles.managementHeading}>
           <div>
@@ -195,7 +195,7 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
             </div>
             {publicView && <button className={styles.secondaryButton} type="button" onClick={() => navigate(usuario?.Id ? roleBase + "/assinatura" : "/global/login")}>{texto("Voltar", "Back")}</button>}
           </div>
-          {internalPlans && validRequestedPlan && <p className={styles.description} style={{marginBottom:14}}>Você selecionou o plano <strong>{nomes[validRequestedPlan]}</strong>. Confira os benefícios e confirme a contratação abaixo.</p>}
+          {internalPlans && validRequestedPlan && <p className={`${styles.description} ${styles.requestedPlanNote}`}>Você selecionou o plano <strong>{nomes[validRequestedPlan]}</strong>. Confira os benefícios e confirme a contratação abaixo.</p>}
           <div className={styles.grid} aria-label={t("subscription.available")}>
         {planos.map(plano => {
           const atual = assinatura?.Plano === plano.id;
