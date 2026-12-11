@@ -11,6 +11,9 @@ export type ConfiguracaoPagamento = {
   TarifaCartaoBps?: number;
   TarifaCartaoFixaCentavos?: number;
   TarifaPixCentavos?: number;
+  TarifaPixBps?: number;
+  TarifaPixMinimaCentavos?: number;
+  TarifaPixMaximaCentavos?: number | null;
 };
 
 // Mesmo arredondamento do backend. Esta é uma prévia; o backend define o valor final.
@@ -22,12 +25,21 @@ export type CadastroAsaas = {
 export type DocumentoAsaas = { tipo?: string; status?: string; descricao?: string; url?: string | null };
 export function calcularTotalOnline(valorServico: number, config: ConfiguracaoPagamento, meio: MeioOnline = "CREDIT_CARD") {
   const centavos = Math.round(valorServico * 100);
-  const percentual = meio === "PIX" ? 0 : (config.TarifaCartaoBps ?? 299);
+  const percentual = meio === "PIX" ? (config.TarifaPixBps ?? 0) : (config.TarifaCartaoBps ?? 299);
   const fixa = meio === "PIX" ? (config.TarifaPixCentavos ?? 199) : (config.TarifaCartaoFixaCentavos ?? 49);
   if (!Number.isSafeInteger(centavos) || centavos <= 0 ||
       !Number.isSafeInteger(percentual) || percentual < 0 || percentual >= 10000 ||
       !Number.isSafeInteger(fixa) || fixa < 0) return null;
-  const totalCentavos = Math.ceil((centavos + fixa) * 10000 / (10000 - percentual));
+  let totalCentavos = Math.ceil((centavos + fixa) * 10000 / (10000 - percentual));
+  if (meio === "PIX" && percentual > 0) {
+    const minimo=config.TarifaPixMinimaCentavos ?? 0;
+    const maximo=config.TarifaPixMaximaCentavos ?? Number.MAX_SAFE_INTEGER;
+    if (!Number.isSafeInteger(minimo) || !Number.isSafeInteger(maximo) || minimo < 0 || maximo < minimo || fixa !== 0) return null;
+    const taxa=(total:number)=>Math.min(maximo,Math.max(minimo,Math.ceil(total*percentual/10000)));
+    let low=centavos,high=Math.ceil((centavos+minimo)*10000/(10000-percentual));
+    while(low<high){const mid=low+Math.floor((high-low)/2);if(mid-taxa(mid)>=centavos)high=mid;else low=mid+1;}
+    totalCentavos=low;
+  }
   return {
     valorServico: centavos / 100,
     tarifa: (totalCentavos - centavos) / 100,
@@ -70,7 +82,17 @@ export async function registrarPagamentoPresencial(agendamentoId: number) {
   await api.post(`/pagamentos-agendamento/agendamento/${agendamentoId}/presencial`);
 }
 export async function iniciarPagamentoOnline(agendamentoId: number, meio?: MeioOnline, totalEsperado?: number) {
-  const { data } = await api.post<{url: string}>(`/pagamentos-agendamento/agendamento/${agendamentoId}/checkout`, { ...(meio ? { Meio: meio } : {}), ...(totalEsperado !== undefined ? {TotalEsperadoCentavos: Math.round(totalEsperado * 100)} : {}) });
+  const path=`/pagamentos-agendamento/agendamento/${agendamentoId}/checkout`;
+  const body={ ...(meio ? { Meio: meio } : {}), ...(totalEsperado !== undefined ? {TotalEsperadoCentavos: Math.round(totalEsperado * 100)} : {}) };
+  let data:{url:string};
+  try { ({data}=await api.post<{url:string}>(path,body)); }
+  catch(error) {
+    const novo=(error as {response?:{status?:number;data?:{codigo?:string;valorServico?:number;tarifa?:number;total?:number}}}).response;
+    if(novo?.status!==409 || novo.data?.codigo!=="TOTAL_ALTERADO" || typeof novo.data.total!=="number" || typeof novo.data.valorServico!=="number" || typeof novo.data.tarifa!=="number")throw error;
+    const moeda=(v:number)=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+    if(!window.confirm(`O valor foi atualizado. Confira antes de pagar:\nAgendamento: ${moeda(novo.data.valorServico)}\nTarifa Asaas: ${moeda(novo.data.tarifa)}\nTotal: ${moeda(novo.data.total)}\n\nDeseja continuar com este valor?`))throw error;
+    ({data}=await api.post<{url:string}>(path,{...body,TotalEsperadoCentavos:Math.round(novo.data.total*100)}));
+  }
   if (!data.url) throw new Error("O Asaas não retornou uma página de pagamento.");
   window.location.assign(data.url);
 }

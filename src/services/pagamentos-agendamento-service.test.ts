@@ -14,6 +14,11 @@ describe("tarifas do Asaas", () => {
   it("calcula o gross-up para cartão nacional à vista", () => {
     expect(calcularTotalOnline(50, config, "CREDIT_CARD")).toEqual({valorServico:50, tarifa:2.05, total:52.05});
   });
+  it("aplica percentual Pix com mínimo e teto da subconta", () => {
+    const pix={...config,TarifaPixCentavos:0,TarifaPixBps:99,TarifaPixMinimaCentavos:29,TarifaPixMaximaCentavos:199};
+    expect(calcularTotalOnline(10,pix,"PIX")).toEqual({valorServico:10,tarifa:.29,total:10.29});
+    expect(calcularTotalOnline(500,pix,"PIX")).toEqual({valorServico:500,tarifa:1.99,total:501.99});
+  });
   it("não aceita valor inválido ou percentual impossível", () => {
     expect(calcularTotalOnline(0,config,"PIX")).toBeNull();
     expect(calcularTotalOnline(50,{...config,TarifaCartaoBps:10000})).toBeNull();
