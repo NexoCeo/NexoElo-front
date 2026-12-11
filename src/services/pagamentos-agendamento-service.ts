@@ -1,11 +1,17 @@
 import api from "./api";
 
 export type ModalidadePagamento = "PRESENCIAL" | "ONLINE" | "AMBOS";
+export type StripeConnectSituacao = {
+  Estado: "NAO_CADASTRADA" | "CONFIGURACAO_INDISPONIVEL" | "CONSULTA_INDISPONIVEL" | "ACAO_NECESSARIA" | "EM_ANALISE" | "HABILITADA" | "RESTRITA" | "PENDENTE";
+  CartaoAtivo:boolean; PixAtivo:boolean; RepassesAtivos:boolean;
+  PendenciasTitular:number; EmVerificacao:number; RequisitosConsultados:boolean;
+};
 export type ConfiguracaoPagamento = {
   Modalidade: ModalidadePagamento;
   OnlineDisponivel: boolean;
   ContaConectada: boolean;
   ContaStripe?: string | null;
+  Situacao?: StripeConnectSituacao | null;
   PixDisponivel?: boolean;
   CartaoDisponivel?: boolean;
   TarifaCartaoBps?: number;

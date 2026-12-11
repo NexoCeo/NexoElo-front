@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useNotification } from "@/context/NotificationContext";
 import { useUser } from "@/context/UserContext";
+import { useTheme } from "@/context/ThemeContext";
 import { conectarContaRecebedora, consultarMinhaConfiguracaoPagamento, salvarModalidadePagamento,
   type ConfiguracaoPagamento, type ModalidadePagamento } from "@/services/pagamentos-agendamento-service";
 import ConfigBlock, { ConfigBlocksSkeleton } from "@/components/config-block";
-import { FaWallet, FaCreditCard, FaExchangeAlt, FaIdCard } from "react-icons/fa";
-import { inicializarStripeConnect, StripeEmbedded, type ConnectInstance } from "./stripe-embedded";
+import { FaWallet, FaCreditCard, FaExchangeAlt, FaIdCard, FaCheckCircle, FaExclamationCircle, FaClock, FaSyncAlt } from "react-icons/fa";
+import { inicializarStripeConnect, StripeEmbedded, aparenciaStripe, type ConnectInstance } from "./stripe-embedded";
 import styles from "./style.module.css";
 
 const MODALIDADES: { value: ModalidadePagamento; title: string; description: string }[] = [
@@ -17,6 +18,7 @@ type Bloco="cadastro"|"modalidade"|"conta"|"repasses";
 export default function ConfiguracaoPagamentos(){
   const {showNotification}=useNotification();
   const {usuario}=useUser();
+  const {themeName}=useTheme();
   const documento=(usuario?.CpfCnpj??usuario?.Cnpj??"").replace(/[^a-z0-9]/gi,"");
   const tipoPerfil=documento.length===14?"PJ":documento.length===11?"PF":null;
   const [config,setConfig]=useState<ConfiguracaoPagamento|null>(null);
@@ -31,12 +33,15 @@ export default function ConfiguracaoPagamentos(){
   const [instance,setInstance]=useState<ConnectInstance|null>(null);
   const [embedErro,setEmbedErro]=useState(false);
   const [retry,setRetry]=useState(0);
+  const [atualizando,setAtualizando]=useState(false);
+  const [falhaConsulta,setFalhaConsulta]=useState(false);
+  const [verFormulario,setVerFormulario]=useState(false);
   const instanceRef=useRef<ConnectInstance|null>(null);
   const mensagem=(e:unknown)=>(e as {response?:{data?:{erro?:string}}})?.response?.data?.erro||"Não foi possível concluir a operação. Tente novamente.";
   const toggle=(key:Bloco)=>setExpanded(v=>v===key?null:key);
   async function atualizar(){
     const data=await consultarMinhaConfiguracaoPagamento();
-    setConfig(data);setModo(data.Modalidade);return data;
+    setConfig(data);setModo(data.Modalidade);setFalhaConsulta(false);return data;
   }
   useEffect(()=>{
     let active=true;
@@ -51,17 +56,19 @@ export default function ConfiguracaoPagamentos(){
     void inicializarStripeConnect().then(value=>{if(active){instanceRef.current=value;setInstance(value);}else void value.logout().catch(()=>{});}).catch(()=>{if(active)setEmbedErro(true);});
     return()=>{active=false;const atual=instanceRef.current;instanceRef.current=null;if(atual)void atual.logout().catch(()=>{});setInstance(null);};
   },[config?.ContaStripe,retry]);
+  useEffect(()=>{if(instance)instance.update({appearance:{overlays:"dialog",variables:aparenciaStripe(themeName==="dark")}});},[instance,themeName]);
   useEffect(()=>{
     if(!config?.ContaStripe)return;
     let active=true;
-    const verificar=async()=>{try{const data=await consultarMinhaConfiguracaoPagamento();if(active)setConfig(data);}catch{/* mantém estado anterior */}};
+    let consultando=false;
+    const verificar=async()=>{if(consultando)return;consultando=true;try{const data=await consultarMinhaConfiguracaoPagamento();if(active){setConfig(data);setFalhaConsulta(false);}}catch{if(active)setFalhaConsulta(true);}finally{consultando=false;}};
     const timer=window.setInterval(()=>void verificar(),30000);
     window.addEventListener("focus",verificar);
     return()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",verificar);};
   },[config?.ContaStripe]);
   async function conectar(){
     if(busy||!autorizou)return;setBusy(true);
-    try{await conectarContaRecebedora(tipoPerfil??tipoPessoa);await atualizar();setExpanded("cadastro");}
+    try{await conectarContaRecebedora(tipoPerfil??tipoPessoa);await atualizar();setExpanded("cadastro");setVerFormulario(true);}
     catch(e){showNotification({type:"error",title:"Cadastro Stripe",message:mensagem(e)});}
     finally{setBusy(false);}
   }
@@ -72,12 +79,39 @@ export default function ConfiguracaoPagamentos(){
     catch(e){showNotification({type:"error",title:"Pagamento",message:mensagem(e)});}
     finally{setBusy(false);}
   }
+  async function atualizarSituacao(){
+    if(atualizando)return;setAtualizando(true);
+    try{const data=await atualizar();showNotification({type:data.ContaConectada?"success":"warning",title:"Situação Stripe",message:data.ContaConectada?"Recebimentos habilitados.":"Situação cadastral consultada. Confira as orientações abaixo."});}
+    catch(e){setFalhaConsulta(true);showNotification({type:"error",title:"Situação Stripe",message:mensagem(e)});}
+    finally{setAtualizando(false);}
+  }
+  const situacao=config?.Situacao;
+  const estado=falhaConsulta?"CONSULTA_INDISPONIVEL":situacao?.Estado??(config?.ContaConectada?"HABILITADA":config?.ContaStripe?"PENDENTE":"NAO_CADASTRADA");
+  const estados:Record<string,{titulo:string;texto:string;tom:string}>={
+    NAO_CADASTRADA:{titulo:"Recebimentos ainda não configurados",texto:"Autorize o uso dos dados do perfil e inicie o cadastro.",tom:"neutral"},
+    CONFIGURACAO_INDISPONIVEL:{titulo:"Recebimentos temporariamente indisponíveis",texto:"A configuração da plataforma precisa ser concluída. Não é uma reprovação do seu cadastro.",tom:"warning"},
+    CONSULTA_INDISPONIVEL:{titulo:"Não foi possível confirmar a situação",texto:"Atualize a situação para consultar a Stripe. Isso não significa que sua conta foi reprovada.",tom:"warning"},
+    ACAO_NECESSARIA:{titulo:"Informações pendentes",texto:"Abra o formulário abaixo, preencha somente os campos solicitados pela Stripe e envie para verificação.",tom:"warning"},
+    EM_ANALISE:{titulo:"Cadastro em análise",texto:"A Stripe está verificando as informações enviadas. Acompanhe a situação; só envie novos dados se houver uma solicitação.",tom:"neutral"},
+    HABILITADA:{titulo:"Recebimentos habilitados",texto:"Sua conta possui meios de pagamento e repasses liberados. Escolha as formas de pagamento aceitas no bloco seguinte.",tom:"success"},
+    RESTRITA:{titulo:"Conta com restrição",texto:"Confira as pendências exibidas pela Stripe. Se não houver opção de correção, entre em contato com o suporte.",tom:"error"},
+    PENDENTE:{titulo:"Cadastro ainda não concluído",texto:"Clique em Continuar cadastro e, na interface da Stripe, em Adicionar dados. Complete os campos apresentados e envie para verificação.",tom:"warning"}
+  };
+  const resumo=estados[estado]??estados.PENDENTE;
   const embedded=(name:Parameters<typeof StripeEmbedded>[0]["name"])=>instance?<StripeEmbedded instance={instance} name={name} onExit={()=>void atualizar().catch(()=>{})}/>:embedErro?<div><p>Os componentes da Stripe não estão disponíveis neste momento.</p><button type="button" className={styles.secondary} onClick={()=>setRetry(v=>v+1)}>Tentar novamente</button></div>:<p>Carregando interface da Stripe...</p>;
   return <main className={styles.page}>
     {loading?<ConfigBlocksSkeleton count={4} label="Carregando pagamentos"/>:erroConfig?<section className={styles.panel} role="alert"><strong>Não foi possível carregar os pagamentos</strong><p>{erroConfig}</p><button type="button" className={styles.secondary} onClick={()=>setReload(v=>v+1)}>Tentar novamente</button></section>:<>
       <ConfigBlock title="Recebimentos pela Stripe" icon={<FaIdCard aria-hidden="true"/>} open={expanded==="cadastro"} onToggle={()=>toggle("cadastro")} disabled={busy} bodyClassName={styles.panel}>
         <p>Os pagamentos dos atendimentos serão processados na sua conta Stripe e repassados à sua conta bancária. Eles não fazem parte da assinatura do NexoElo.</p>
-        <p className={styles.state}>{config?.ContaConectada?"Conta recebedora habilitada":config?.ContaStripe?"Cadastro pendente de aprovação":"Nenhuma conta recebedora cadastrada"}</p>
+        <section className={styles.statusCard} data-tone={resumo.tom} aria-live="polite">
+          <div className={styles.statusTitle}>{resumo.tom==="success"?<FaCheckCircle/>:resumo.tom==="warning"||resumo.tom==="error"?<FaExclamationCircle/>:<FaClock/>}<strong>{resumo.titulo}</strong></div>
+          <p>{resumo.texto}</p>
+          {situacao?.RequisitosConsultados&&situacao.PendenciasTitular>0&&<p><strong>{situacao.PendenciasTitular} requisito(s) aguardando sua ação.</strong> A lista exata está no formulário seguro da Stripe.</p>}
+          {situacao?.RequisitosConsultados&&situacao.EmVerificacao>0&&<p>{situacao.EmVerificacao} requisito(s) em verificação.</p>}
+          {config?.ContaStripe&&estado!=="CONSULTA_INDISPONIVEL"&&estado!=="CONFIGURACAO_INDISPONIVEL"&&<div className={styles.capabilities}>
+            {[[ "Cartão de crédito",situacao?.CartaoAtivo??config.CartaoDisponivel],["Pix",situacao?.PixAtivo??config.PixDisponivel],["Repasses bancários",situacao?.RepassesAtivos??config.ContaConectada]].map(([label,ok])=><div key={String(label)}><span>{label}</span><strong data-active={Boolean(ok)}>{ok?"Liberado":"Não liberado"}</strong></div>)}
+          </div>}
+        </section>
         {!config?.ContaStripe&&config&&<div className={styles.options}>
           <p>Utilizaremos os dados já cadastrados no seu perfil e verificaremos se existe uma conta Stripe anteriormente vinculada. Complete somente o que a Stripe solicitar.</p>
           <p><strong>{usuario?.NomeFantasia||usuario?.Nome}</strong> · {usuario?.Email}</p>
@@ -89,9 +123,17 @@ export default function ConfiguracaoPagamentos(){
           <button type="button" className={styles.primary} disabled={busy||!autorizou} onClick={()=>void conectar()}>{busy?"Criando conta...":"Configurar recebimentos"}</button>
         </div>}
         {config?.ContaStripe&&expanded==="cadastro"&&<>
+          <div className={styles.nextSteps}>
+            <strong>Como prosseguir</strong>
+            <p>1. Abra o cadastro seguro abaixo. 2. Confira os dados do perfil e complete as informações solicitadas (documentos, identidade ou dados bancários, quando exigidos). 3. Envie as informações na própria interface da Stripe.</p>
+            <p>A aprovação é consultada automaticamente a cada 30 segundos enquanto esta página estiver aberta e ao retornar à janela.</p>
+            <div className={styles.statusActions}>
+              <button type="button" className={styles.primary} onClick={()=>setVerFormulario(v=>!v)}>{verFormulario?"Ocultar formulário":config.ContaConectada?"Gerenciar cadastro":"Continuar cadastro"}</button>
+              <button type="button" className={styles.secondary} disabled={busy||atualizando} onClick={()=>void atualizarSituacao()}><FaSyncAlt aria-hidden="true"/> {atualizando?"Consultando...":"Atualizar situação"}</button>
+            </div>
+          </div>
           {embedded("notification-banner")}
-          {config.ContaConectada?embedded("account-management"):embedded("account-onboarding")}
-          <button type="button" className={styles.secondary} disabled={busy} onClick={()=>void atualizar().catch(e=>showNotification({type:"error",title:"Situação Stripe",message:mensagem(e)}))}>Atualizar situação cadastral</button>
+          {verFormulario&&<section className={styles.stripeForm} aria-label="Formulário seguro da Stripe">{config.ContaConectada?embedded("account-management"):embedded("account-onboarding")}</section>}
         </>}
       </ConfigBlock>
       <ConfigBlock title="Quais pagamentos deseja aceitar?" icon={<FaCreditCard aria-hidden="true"/>} open={expanded==="modalidade"} onToggle={()=>toggle("modalidade")} disabled={busy} bodyClassName={styles.panel}>
