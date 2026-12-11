@@ -18,7 +18,8 @@ const mocks = vi.hoisted(() => ({
     Papel: "EMPRESA",
     Slug: "empresa-teste",
     UrlPublica: "",
-    NomeFantasia: "Barbearia Shop",
+    NomeFantasia: "Empresa Teste",
+    RazaoSocial: "Empresa Teste Ltda",
     Cnpj: "12345678000195",
   },
 }));
@@ -69,7 +70,8 @@ describe("Perfil", () => {
     Object.defineProperty(navigator, "languages", { configurable: true, value: ["pt-BR"] });
     mocks.usuario.Papel = "EMPRESA";
     mocks.usuario.FotoPerfil = "SEM_FOTO";
-    mocks.usuario.NomeFantasia = "Barbearia Shop";
+    mocks.usuario.NomeFantasia = "Empresa Teste";
+    mocks.usuario.RazaoSocial = "Empresa Teste Ltda";
     mocks.usuario.Cnpj = "12345678000195";
     mocks.obterFotoOriginalUsuario.mockResolvedValue(null);
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:perfil-original") });
@@ -95,7 +97,7 @@ describe("Perfil", () => {
     fireEvent.click(screen.getByRole("button", { name: "Editar perfil" }));
 
     const dialog = screen.getByRole("dialog", { name: "Editar perfil" });
-    fireEvent.change(within(dialog).getByLabelText("Nome"), {
+    fireEvent.change(within(dialog).getByLabelText("Nome fantasia"), {
       target: { value: "Empresa Renovada" },
     });
     fireEvent.change(within(dialog).getByLabelText("E-mail"), {
@@ -106,6 +108,7 @@ describe("Perfil", () => {
     await waitFor(() => {
       expect(mocks.atualizarPerfilUsuario).toHaveBeenCalledWith(7, {
         Nome: "Empresa Renovada",
+        NomeFantasia: "Empresa Renovada",
         Email: "renovada@mail.com",
         Telefone: "27999999999",
         FotoPerfil: null,
@@ -149,7 +152,9 @@ describe("Perfil", () => {
       fireEvent.click(screen.getByRole("button", { name: "Editar perfil" }));
 
       const dialog = screen.getByRole("dialog", { name: "Editar perfil" });
-      expect(within(dialog).getByLabelText("Nome")).toBeInTheDocument();
+      expect(within(dialog).getByLabelText(papel === "PROFISSIONAL" ? "Nome" : "Nome fantasia")).toBeInTheDocument();
+      if (papel === "EMPRESA") expect(within(dialog).getByLabelText("Razão social")).toHaveValue("Empresa Teste Ltda");
+      else expect(within(dialog).queryByLabelText("Razão social")).not.toBeInTheDocument();
       expect(within(dialog).getByLabelText("E-mail")).toBeInTheDocument();
       expect(within(dialog).getByLabelText("Telefone")).toBeInTheDocument();
       expect(within(dialog).getByLabelText("Foto de perfil")).toBeInTheDocument();
@@ -207,9 +212,19 @@ describe("Perfil", () => {
     mocks.usuario.Papel=papel;
     render(<MemoryRouter><LanguageProvider><Perfil /></LanguageProvider></MemoryRouter>);
     await screen.findByRole("heading",{name:"Empresa Teste"});
-    expect(screen.queryByText("Nome fantasia")).not.toBeInTheDocument();
+    expect(Array.from(document.querySelectorAll("dt")).map(el=>el.textContent?.trim())).toEqual(["Nome fantasia","CPF/CNPJ","E-mail","Telefone"]);
     expect(screen.getByText("CPF/CNPJ")).toBeInTheDocument();
     expect(screen.getByText("12.345.678/0001-95")).toBeInTheDocument();
+  });
+  it("edita razão social sem alterar nome fantasia",async()=>{
+    render(<MemoryRouter><LanguageProvider><Perfil /></LanguageProvider></MemoryRouter>);
+    await screen.findByRole("heading",{name:"Empresa Teste"});
+    fireEvent.click(screen.getByRole("button",{name:"Editar perfil"}));
+    const dialog=screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Razão social"),{target:{value:"Outra Razão Ltda"}});
+    fireEvent.click(within(dialog).getByRole("button",{name:"Salvar alterações"}));
+    await waitFor(()=>expect(mocks.atualizarPerfilUsuario).toHaveBeenCalledWith(7,expect.objectContaining({Nome:"Empresa Teste",RazaoSocial:"Outra Razão Ltda"})));
+    expect(mocks.atualizarPerfilUsuario.mock.calls[0][1]).not.toHaveProperty("NomeFantasia");
   });
   it("identifica documento ausente sem inventar valor",async()=>{
     mocks.usuario.Cnpj="";

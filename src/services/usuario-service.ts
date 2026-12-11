@@ -6,6 +6,8 @@ type ApiRecord = Record<string, unknown>;
 
 export type UpdatePerfilPayload = {
   Nome: string;
+  NomeFantasia?: string;
+  RazaoSocial?: string;
   Email: string;
   Telefone?: string;
   CpfCnpj?: string;
@@ -48,6 +50,7 @@ function normalizeUsuario(data: ApiRecord): Usuario {
     Slug: pickString(data, ["Slug", "slug"]),
     UrlPublica: pickString(data, ["UrlPublica", "urlPublica"]),
     NomeFantasia: pickString(data, ["NomeFantasia", "nomeFantasia"]),
+    RazaoSocial: pickString(data, ["RazaoSocial", "razaoSocial"]),
     CpfCnpj: pickString(data, ["CpfCnpj", "cpfCnpj", "Cnpj", "cnpj", "CNPJ"]) ?? "",
     Cnpj: pickString(data, ["Cnpj", "cnpj", "CNPJ"]),
   });
@@ -61,6 +64,8 @@ export async function obterPerfilUsuario(id: number) {
 export async function atualizarPerfilUsuario(id: number, payload: UpdatePerfilPayload) {
   const formData = new FormData();
   formData.append("Nome", formatPersonName(payload.Nome));
+  if (payload.NomeFantasia !== undefined) formData.append("NomeFantasia", payload.NomeFantasia.trim());
+  if (payload.RazaoSocial !== undefined) formData.append("RazaoSocial", payload.RazaoSocial.trim());
   formData.append("Email", formatEmailDisplay(payload.Email));
   formData.append("Telefone", payload.Telefone ?? "");
   if (payload.CpfCnpj !== undefined) formData.append("CpfCnpj", payload.CpfCnpj);

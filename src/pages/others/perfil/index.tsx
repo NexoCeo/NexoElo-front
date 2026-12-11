@@ -49,6 +49,7 @@ export default function Perfil() {
   const { showNotification } = useNotification();
   const [modalOpen, setModalOpen] = useState(false);
   const [nome, setNome] = useState("");
+  const [razaoSocial, setRazaoSocial] = useState("");
   const [email, setEmail] = useState("");
   const [telefone, setTelefone] = useState("");
   const [cnpj, setCnpj] = useState("");
@@ -65,12 +66,17 @@ export default function Perfil() {
     () => telefone.replace(/\D/g, ""),
     [telefone],
   );
-  const prestador = usuario?.Papel === "EMPRESA" || usuario?.Papel === "AUTONOMO";
+  const isEmpresa = usuario?.Papel === "EMPRESA";
+  const prestador = isEmpresa || usuario?.Papel === "AUTONOMO";
+  const nomeFantasiaAtual = (isEmpresa ? usuario?.NomeFantasia?.trim() || usuario?.Nome : usuario?.Nome) ?? "";
+  const nomeFantasiaChanged = isEmpresa && nome.trim() !== nomeFantasiaAtual.trim();
+  const razaoChanged = isEmpresa && razaoSocial.trim() !== (usuario?.RazaoSocial ?? "").trim();
   const documentoAtual = usuario?.CpfCnpj ?? usuario?.Cnpj ?? "";
   const cnpjChanged = prestador && normalizeDocumento(cnpj) !== normalizeDocumento(documentoAtual);
   const cnpjValid = !cnpjChanged || documentoValido(cnpj);
   const canSubmit =
     nome.trim().length > 0 &&
+    (!isEmpresa || (nome.trim().length <= 200 && razaoSocial.trim().length <= 255)) &&
     emailPattern.test(email.trim()) &&
     (!telefoneDigits || (telefoneDigits.length >= 10 && telefoneDigits.length <= 11)) &&
     cnpjValid &&
@@ -134,7 +140,8 @@ export default function Perfil() {
 
   // O mesmo fluxo de edição é utilizado por EMPRESA, AUTONOMO e PROFISSIONAL.
   function openModal(selectedPhoto?: File) {
-    setNome(usuario?.Nome ?? "");
+    setNome(nomeFantasiaAtual);
+    setRazaoSocial(usuario?.RazaoSocial ?? "");
     setEmail(usuario?.Email ?? "");
     setTelefone(usuario?.Telefone ?? "");
     setCnpj(formatDocumento(documentoAtual));
@@ -218,7 +225,9 @@ export default function Perfil() {
     try {
       setSaving(true);
       const updated = await atualizarPerfilUsuario(usuario.Id, {
-        Nome: nome.trim(),
+        Nome: isEmpresa && !nomeFantasiaChanged ? usuario.Nome : nome.trim(),
+        ...(nomeFantasiaChanged ? { NomeFantasia: nome.trim() } : {}),
+        ...(razaoChanged ? { RazaoSocial: razaoSocial.trim() } : {}),
         Email: email.trim(),
         Telefone: telefoneDigits,
         ...(cnpjChanged ? { CpfCnpj: normalizeDocumento(cnpj) } : {}),
@@ -253,7 +262,8 @@ export default function Perfil() {
       <div className={styles.profileShell}>
         {!usuario && loading ? <LoadingState label={t("profile.loading")} /> : <ProfileOverview
           role={formatRole(usuario?.Papel, lang)}
-          name={usuario?.Nome || t("profile.notProvided")}
+          name={nomeFantasiaAtual || t("profile.notProvided")}
+          tradeName={prestador ? nomeFantasiaAtual : undefined}
           email={usuario?.Email}
           phone={usuario?.Telefone}
           document={prestador ? documentoAtual : undefined}
@@ -303,31 +313,21 @@ export default function Perfil() {
               ) : null}
             />
 
-            <EntityEditorField label={t("profile.name")} icon={<FaUser />}>
+            <EntityEditorField label={prestador ? t("profile.tradeName") : t("profile.name")} icon={<FaUser />}>
               <input
                 type="text"
                 value={nome}
                 onChange={(event) => setNome(event.target.value)}
-                placeholder={t("profile.name")}
+                placeholder={prestador ? t("profile.tradeName") : t("profile.name")}
+                maxLength={isEmpresa ? 200 : undefined}
               />
             </EntityEditorField>
-            <EntityEditorField label={t("profile.email")} icon={<FaEnvelope />}>
-              <input
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="email@exemplo.com"
-              />
-            </EntityEditorField>
-            <EntityEditorField label={t("profile.phone")} icon={<FaPhone />}>
-              <input
-                type="tel"
-                inputMode="numeric"
-                value={telefone}
-                onChange={(event) => setTelefone(event.target.value)}
-                placeholder={t("profile.phonePlaceholder")}
-              />
-            </EntityEditorField>
+            {isEmpresa && (
+              <EntityEditorField label={lang === "pt" ? "Razão social" : "Legal name"} icon={<FaUser />}>
+                <input type="text" value={razaoSocial} onChange={event => setRazaoSocial(event.target.value)}
+                  maxLength={255} placeholder={lang === "pt" ? "Informe a razão social" : "Enter legal name"} />
+              </EntityEditorField>
+            )}
             {prestador && (
               <>
                 <EntityEditorField label="CPF/CNPJ" icon={<FaIdCard />}>
@@ -348,6 +348,24 @@ export default function Perfil() {
                 )}
               </>
             )}
+
+            <EntityEditorField label={t("profile.email")} icon={<FaEnvelope />}>
+              <input
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="email@exemplo.com"
+              />
+            </EntityEditorField>
+            <EntityEditorField label={t("profile.phone")} icon={<FaPhone />}>
+              <input
+                type="tel"
+                inputMode="numeric"
+                value={telefone}
+                onChange={(event) => setTelefone(event.target.value)}
+                placeholder={t("profile.phonePlaceholder")}
+              />
+            </EntityEditorField>
 
             <EntityEditorSubmit disabled={!canSubmit}>
               {saving ? t("profile.saving") : t("common.save")}

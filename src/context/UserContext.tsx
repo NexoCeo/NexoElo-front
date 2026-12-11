@@ -102,6 +102,7 @@ export type Usuario = {
   Slug: string;
   UrlPublica: string;
   NomeFantasia?: string | null;
+  RazaoSocial?: string | null;
   CpfCnpj?: string | null;
   Cnpj?: string | null;
 };

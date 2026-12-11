@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FaCamera, FaEnvelope, FaPhoneAlt, FaIdCard } from "react-icons/fa";
+import { FaCamera, FaEnvelope, FaPhoneAlt, FaIdCard, FaStore } from "react-icons/fa";
 import styles from "./style.module.css";
 import { formatPersonName, formatEmailDisplay, formatPhoneDisplay } from "@/context/UserContext";
 import { useLanguage } from "@/context/LanguageContext";
@@ -11,6 +11,7 @@ type ProfileOverviewProps = {
   email?: string | null;
   phone?: string | null;
   document?: string | null;
+  tradeName?: string | null;
   avatarUrl?: string | null;
   className?: string;
   action?: React.ReactNode;
@@ -20,7 +21,7 @@ type ProfileOverviewProps = {
   compact?: boolean;
 };
 
-export default function ProfileOverview({ name, role, email, phone, document, avatarUrl, className, action, subtitle, onPhotoChange, photoSaving = false, compact = false }: ProfileOverviewProps) {
+export default function ProfileOverview({ name, role, email, phone, document, tradeName, avatarUrl, className, action, subtitle, onPhotoChange, photoSaving = false, compact = false }: ProfileOverviewProps) {
   const { t } = useLanguage();
   const displayName = formatPersonName(name);
   const initial = displayName.charAt(0) || "?";
@@ -56,9 +57,10 @@ export default function ProfileOverview({ name, role, email, phone, document, av
         {subtitle && <p>{subtitle}</p>}
       </div>
       <dl className={styles.details}>
+        {tradeName !== undefined && <div><dt><FaStore aria-hidden="true"/> {t("profile.tradeName")}</dt><dd title={formatPersonName(tradeName) || t("profile.notProvided")}>{formatPersonName(tradeName) || t("profile.notProvided")}</dd></div>}
+        {document !== undefined && <div><dt><FaIdCard aria-hidden="true"/> CPF/CNPJ</dt><dd title={formatDocumento(document) || t("profile.notProvided")}>{formatDocumento(document) || t("profile.notProvided")}</dd></div>}
         <div><dt><FaEnvelope aria-hidden="true" /> {t("profile.email")}</dt><dd title={formatEmailDisplay(email) || t("profile.notProvided")}>{formatEmailDisplay(email) || t("profile.notProvided")}</dd></div>
         <div><dt><FaPhoneAlt aria-hidden="true" /> {t("profile.phone")}</dt><dd title={formatPhoneDisplay(phone) || t("profile.notProvided")}>{formatPhoneDisplay(phone) || t("profile.notProvided")}</dd></div>
-        {document !== undefined && <div className={styles.document}><dt><FaIdCard aria-hidden="true"/> CPF/CNPJ</dt><dd title={formatDocumento(document) || t("profile.notProvided")}>{formatDocumento(document) || t("profile.notProvided")}</dd></div>}
       </dl>
       {action && <div className={styles.action}>{action}</div>}
     </section>
