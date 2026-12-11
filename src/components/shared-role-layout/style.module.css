@@ -137,3 +137,9 @@
   .mobileNavItem{font-size:9px;padding:6px 2px}
   .mobileNavItem svg{font-size:17px}
 }
+
+/* Apenas a comparacao interna de planos dispensa o header e seu espaco reservado. */
+.shell.shellWithoutHeader {
+  --shared-header-height: 0px;
+  --shared-header-clearance: 0px;
+}

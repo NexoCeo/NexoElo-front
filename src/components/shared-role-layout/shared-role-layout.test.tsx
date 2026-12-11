@@ -62,6 +62,21 @@ describe("SharedRoleLayout", () => {
     toggleThemeMock.mockReset();
   });
 
+  it.each(["/empresa/assinatura/planos", "/autonomo/assinatura/planos?plano=PREMIUM", "/empresa/assinatura/planos/"])("oculta somente o header e a sidebar na comparacao de planos %s", (route) => {
+    renderLayout(route);
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Abrir menu" })).not.toBeInTheDocument();
+    expect(screen.getByText("Pagina autenticada")).toBeInTheDocument();
+    expect(screen.getByTestId("role-page-content").parentElement).toHaveClass(layoutStyles.shellWithoutHeader);
+    expect(screen.getByTestId("role-page-content")).not.toHaveClass(layoutStyles.contentShifted);
+  });
+
+  it("preserva o header no gerenciamento de assinatura", () => {
+    renderLayout("/empresa/assinatura");
+    expect(screen.getByRole("banner")).toBeInTheDocument();
+    expect(screen.getByTestId("role-page-content").parentElement).not.toHaveClass(layoutStyles.shellWithoutHeader);
+  });
+
   it("abre a agenda publica pelo Me encontre e fecha o modal pelo X", () => {
     renderLayout();
 

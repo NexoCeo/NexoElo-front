@@ -110,6 +110,8 @@ function MobileNavigation() {
 }
 
 export default function SharedRoleLayout({ children }: SharedRoleLayoutProps) {
+  const { pathname } = useLocation();
+  const isPlansPage = /\/assinatura\/planos\/?$/i.test(pathname);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function" &&
@@ -125,8 +127,8 @@ export default function SharedRoleLayout({ children }: SharedRoleLayoutProps) {
     return () => query.removeEventListener("change", update);
   }, []);
   useEffect(() => {
-    if (isMobile) setIsMenuOpen(false);
-  }, [isMobile]);
+    if (isMobile || isPlansPage) setIsMenuOpen(false);
+  }, [isMobile, isPlansPage]);
 
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
@@ -140,12 +142,14 @@ export default function SharedRoleLayout({ children }: SharedRoleLayoutProps) {
   }, []);
 
   return (
-    <div className={styles.shell} data-sidebar-open={isMenuOpen}>
-      <Header isMenuOpen={isMenuOpen} toggleMenu={() => setIsMenuOpen((open) => !open)} />
-      <Sidebar isMenuOpen={isMenuOpen} closeMenu={() => setIsMenuOpen(false)} />
+    <div className={`${styles.shell} ${isPlansPage ? styles.shellWithoutHeader : ""}`} data-sidebar-open={!isPlansPage && isMenuOpen}>
+      {!isPlansPage && <>
+        <Header isMenuOpen={isMenuOpen} toggleMenu={() => setIsMenuOpen((open) => !open)} />
+        <Sidebar isMenuOpen={isMenuOpen} closeMenu={() => setIsMenuOpen(false)} />
+      </>}
 
       <div
-        className={`${styles.content} ${isMenuOpen ? styles.contentShifted : ""}`}
+        className={`${styles.content} ${!isPlansPage && isMenuOpen ? styles.contentShifted : ""}`}
         data-testid="role-page-content"
       >
         {children}

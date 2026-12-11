@@ -16,7 +16,7 @@ import { usePageRevalidation } from "@/hooks/usePageRevalidation";
 export default function MinhaAssinatura({ publicView = false }: { publicView?: boolean }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const internalPlans = !publicView && location.pathname.endsWith("/planos");
+  const internalPlans = !publicView && /\/assinatura\/planos\/?$/i.test(location.pathname);
   const requestedPlan = planoPagoDaUrl(new URLSearchParams(location.search).get("plano"));
   const validRequestedPlan = requestedPlan && ["ESSENCIAL", "INTERMEDIARIO", "PREMIUM"].includes(requestedPlan) ? requestedPlan : null;
   const roleBase = location.pathname.startsWith("/empresa/") ? "/empresa" : "/autonomo";
@@ -185,7 +185,7 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
         <section id="subscription-plan-list" className={styles.plansSection}>
           <div className={styles.publicHeading}>
             <div><h1>{texto("Encontre o plano ideal para seu negócio", "Find the right plan for your business")}</h1><p>{texto("Compare recursos e escolha conforme sua operação cresce.", "Compare features and choose as your business grows.")}</p></div>
-            <button className={styles.secondaryButton} type="button" onClick={() => navigate(publicView ? (usuario?.Id ? roleBase + "/assinatura" : "/global/login") : roleBase + "/assinatura")}>{texto("Voltar", "Back")}</button>
+            {publicView && <button className={styles.secondaryButton} type="button" onClick={() => navigate(usuario?.Id ? roleBase + "/assinatura" : "/global/login")}>{texto("Voltar", "Back")}</button>}
           </div>
           {internalPlans && validRequestedPlan && <p className={styles.description} style={{marginBottom:14}}>Você selecionou o plano <strong>{nomes[validRequestedPlan]}</strong>. Confira os benefícios e confirme a contratação abaixo.</p>}
           <div className={styles.grid} aria-label={t("subscription.available")}>
