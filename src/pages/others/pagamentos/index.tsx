@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNotification } from "@/context/NotificationContext";
 import { useUser } from "@/context/UserContext";
 import { useTheme } from "@/context/ThemeContext";
-import { conectarContaRecebedora, consultarMinhaConfiguracaoPagamento, salvarModalidadePagamento,
+import { conectarContaRecebedora, consultarMinhaConfiguracaoPagamento, salvarModalidadePagamento, continuarCadastroSeguroStripe,
   type ConfiguracaoPagamento, type ModalidadePagamento } from "@/services/pagamentos-agendamento-service";
 import ConfigBlock, { ConfigBlocksSkeleton } from "@/components/config-block";
 import { FaWallet, FaCreditCard, FaExchangeAlt, FaIdCard, FaCheckCircle, FaExclamationCircle, FaClock, FaSyncAlt } from "react-icons/fa";
@@ -27,7 +27,9 @@ export default function ConfiguracaoPagamentos(){
   const [erroConfig,setErroConfig]=useState<string|null>(null);
   const [reload,setReload]=useState(0);
   const [busy,setBusy]=useState(false);
-  const [expanded,setExpanded]=useState<Bloco|null>(null);
+  const [retornoStripe]=useState(()=>new URLSearchParams(window.location.search).get("stripe"));
+  const [expanded,setExpanded]=useState<Bloco|null>(()=>retornoStripe==="retorno"||retornoStripe==="renovar"?"cadastro":null);
+  const [abrindoCadastroSeguro,setAbrindoCadastroSeguro]=useState(false);
   const [tipoPessoa,setTipoPessoa]=useState<"PF"|"PJ">(()=>tipoPerfil??(usuario?.Papel==="EMPRESA"?"PJ":"PF"));
   const [autorizou,setAutorizou]=useState(false);
   const [instance,setInstance]=useState<ConnectInstance|null>(null);
@@ -79,6 +81,12 @@ export default function ConfiguracaoPagamentos(){
     catch(e){showNotification({type:"error",title:"Pagamento",message:mensagem(e)});}
     finally{setBusy(false);}
   }
+  async function abrirCadastroSeguro(){
+    if(abrindoCadastroSeguro)return;
+    setAbrindoCadastroSeguro(true);
+    try{await continuarCadastroSeguroStripe();}
+    catch(e){showNotification({type:"error",title:"Cadastro seguro Stripe",message:mensagem(e)});setAbrindoCadastroSeguro(false);}
+  }
   async function atualizarSituacao(){
     if(atualizando)return;setAtualizando(true);
     try{const data=await atualizar();showNotification({type:data.ContaConectada?"success":"warning",title:"Situação Stripe",message:data.ContaConectada?"Recebimentos habilitados.":"Situação cadastral consultada. Confira as orientações abaixo."});}
@@ -124,6 +132,8 @@ export default function ConfiguracaoPagamentos(){
         </div>}
         {config?.ContaStripe&&expanded==="cadastro"&&<>
           <div className={styles.nextSteps}>
+            {retornoStripe==="retorno"&&<p role="status">Você retornou da verificação Stripe. Confira a situação atualizada acima; o retorno não significa aprovação automática.</p>}
+            {retornoStripe==="renovar"&&<p role="status">O link anterior expirou ou já foi utilizado. Abra um novo link de cadastro seguro abaixo.</p>}
             <strong>Como prosseguir</strong>
             <p>1. Abra o cadastro seguro abaixo. 2. Confira os dados do perfil e complete as informações solicitadas (documentos, identidade ou dados bancários, quando exigidos). 3. Envie as informações na própria interface da Stripe.</p>
             <p>A aprovação é consultada automaticamente a cada 30 segundos enquanto esta página estiver aberta e ao retornar à janela.</p>
@@ -133,6 +143,11 @@ export default function ConfiguracaoPagamentos(){
             </div>
           </div>
           {!verFormulario&&embedded("notification-banner")}
+          {!config.ContaConectada&&<div className={styles.contingencia}>
+            <strong>O botão Adicionar dados não abriu?</strong>
+            <p>Use a verificação oficial da Stripe na mesma aba, sem depender de pop-ups. Após concluir, você retornará automaticamente a esta página do NexoElo.</p>
+            <button type="button" className={styles.secondary} disabled={abrindoCadastroSeguro} onClick={()=>void abrirCadastroSeguro()}>{abrindoCadastroSeguro?"Abrindo cadastro...":"Abrir cadastro seguro da Stripe"}</button>
+          </div>}
           {verFormulario&&<section className={styles.stripeForm} aria-label="Formulário seguro da Stripe">
             <p>Ao clicar em Adicionar dados, a Stripe poderá abrir uma janela segura para autenticação. Permita pop-ups deste site e mantenha esta página aberta. Após autenticar, continue o preenchimento aqui.</p>
             {embedded(formularioTipo)}

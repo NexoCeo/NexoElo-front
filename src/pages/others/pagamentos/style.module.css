@@ -26,3 +26,7 @@
 .statusActions button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
 .stripeForm{min-width:0;padding:10px;border-radius:10px;border:1px solid var(--theme-bottom);background:var(--theme-surface)}
 @media(max-width:480px){.capabilities{grid-template-columns:1fr}.statusActions button{width:100%}}
+
+.contingencia{display:grid;gap:7px;padding:12px;border:1px solid var(--theme-bottom);border-radius:8px;background:var(--theme-surface-muted)}
+.contingencia>button{justify-self:start}
+@media(max-width:480px){.contingencia>button{width:100%}}
