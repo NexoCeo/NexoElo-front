@@ -22,6 +22,8 @@ export default function ConfiguracaoPagamentos(){
   const [config,setConfig]=useState<ConfiguracaoPagamento|null>(null);
   const [modo,setModo]=useState<ModalidadePagamento>("PRESENCIAL");
   const [loading,setLoading]=useState(true);
+  const [erroConfig,setErroConfig]=useState<string|null>(null);
+  const [reload,setReload]=useState(0);
   const [busy,setBusy]=useState(false);
   const [expanded,setExpanded]=useState<Bloco|null>(null);
   const [tipoPessoa,setTipoPessoa]=useState<"PF"|"PJ">(()=>tipoPerfil??(usuario?.Papel==="EMPRESA"?"PJ":"PF"));
@@ -38,9 +40,10 @@ export default function ConfiguracaoPagamentos(){
   }
   useEffect(()=>{
     let active=true;
-    void consultarMinhaConfiguracaoPagamento().then(data=>{if(active){setConfig(data);setModo(data.Modalidade);}}).catch(e=>{if(active)showNotification({type:"error",title:"Pagamentos",message:mensagem(e)});}).finally(()=>{if(active)setLoading(false);});
+    setLoading(true);setErroConfig(null);
+    void consultarMinhaConfiguracaoPagamento().then(data=>{if(active){setConfig(data);setModo(data.Modalidade);}}).catch(e=>{if(active){setConfig(null);setErroConfig(mensagem(e));}}).finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
-  },[showNotification]);
+  },[reload]);
   useEffect(()=>{
     if(!config?.ContaStripe)return;
     let active=true;
@@ -71,12 +74,12 @@ export default function ConfiguracaoPagamentos(){
   }
   const embedded=(name:Parameters<typeof StripeEmbedded>[0]["name"])=>instance?<StripeEmbedded instance={instance} name={name} onExit={()=>void atualizar().catch(()=>{})}/>:embedErro?<div><p>Os componentes da Stripe não estão disponíveis neste momento.</p><button type="button" className={styles.secondary} onClick={()=>setRetry(v=>v+1)}>Tentar novamente</button></div>:<p>Carregando interface da Stripe...</p>;
   return <main className={styles.page}>
-    {loading?<ConfigBlocksSkeleton count={4} label="Carregando pagamentos"/>:<>
+    {loading?<ConfigBlocksSkeleton count={4} label="Carregando pagamentos"/>:erroConfig?<section className={styles.panel} role="alert"><strong>Não foi possível carregar os pagamentos</strong><p>{erroConfig}</p><button type="button" className={styles.secondary} onClick={()=>setReload(v=>v+1)}>Tentar novamente</button></section>:<>
       <ConfigBlock title="Recebimentos pela Stripe" icon={<FaIdCard aria-hidden="true"/>} open={expanded==="cadastro"} onToggle={()=>toggle("cadastro")} disabled={busy} bodyClassName={styles.panel}>
         <p>Os pagamentos dos atendimentos serão processados na sua conta Stripe e repassados à sua conta bancária. Eles não fazem parte da assinatura do NexoElo.</p>
         <p className={styles.state}>{config?.ContaConectada?"Conta recebedora habilitada":config?.ContaStripe?"Cadastro pendente de aprovação":"Nenhuma conta recebedora cadastrada"}</p>
         {!config?.ContaStripe&&config&&<div className={styles.options}>
-          <p>Utilizaremos os dados já cadastrados no seu perfil. Complete somente o que a Stripe solicitar.</p>
+          <p>Utilizaremos os dados já cadastrados no seu perfil e verificaremos se existe uma conta Stripe anteriormente vinculada. Complete somente o que a Stripe solicitar.</p>
           <p><strong>{usuario?.NomeFantasia||usuario?.Nome}</strong> · {usuario?.Email}</p>
           {tipoPerfil?<p>Cadastro como {tipoPerfil==="PF"?"pessoa física":"pessoa jurídica"} · documento terminado em {documento.slice(-4)}.</p>:<>
           <label className={styles.option}><input type="radio" name="tipoPessoa" checked={tipoPessoa==="PF"} onChange={()=>setTipoPessoa("PF")} disabled={busy}/><span><strong>Pessoa física</strong><small>Recebimentos vinculados ao CPF.</small></span></label>
