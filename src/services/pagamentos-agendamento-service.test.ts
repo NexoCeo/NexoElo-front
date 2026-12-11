@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import api from "./api";
-import { calcularTotalOnline, consultarMinhaConfiguracaoPagamento, salvarModalidadePagamento, consultarDadosCadastraisAsaas, salvarDadosCadastraisAsaas, conectarContaRecebedora, type CadastroAsaas, type ConfiguracaoPagamento } from "./pagamentos-agendamento-service";
+import { calcularTotalOnline, consultarMinhaConfiguracaoPagamento, salvarModalidadePagamento, criarSessaoStripeConnect, conectarContaRecebedora, type ConfiguracaoPagamento } from "./pagamentos-agendamento-service";
 
 const config: ConfiguracaoPagamento = {
   Modalidade: "AMBOS", OnlineDisponivel: true, ContaConectada: true,
-  TarifaCartaoBps: 299, TarifaCartaoFixaCentavos: 49, TarifaPixCentavos: 199
+  TarifaCartaoBps: 399, TarifaCartaoFixaCentavos: 39, TarifaPixCentavos: 0, TarifaPixBps: 119
 };
 
-describe("tarifas do Asaas", () => {
-  it("acrescenta apenas a tarifa fixa para Pix", () => {
-    expect(calcularTotalOnline(50, config, "PIX")).toEqual({valorServico:50, tarifa:1.99, total:51.99});
+describe("tarifas do Stripe", () => {
+  it("calcula a tarifa percentual do Pix", () => {
+    expect(calcularTotalOnline(50, config, "PIX")).toEqual({valorServico:50, tarifa:.61, total:50.61});
   });
   it("calcula o gross-up para cartão nacional à vista", () => {
-    expect(calcularTotalOnline(50, config, "CREDIT_CARD")).toEqual({valorServico:50, tarifa:2.05, total:52.05});
+    expect(calcularTotalOnline(50, config, "CREDIT_CARD")).toEqual({valorServico:50, tarifa:2.49, total:52.49});
   });
   it("aplica percentual Pix com mínimo e teto da subconta", () => {
     const pix={...config,TarifaPixCentavos:0,TarifaPixBps:99,TarifaPixMinimaCentavos:29,TarifaPixMaximaCentavos:199};
@@ -27,42 +27,24 @@ describe("tarifas do Asaas", () => {
 
 vi.mock("./api", () => ({ default: { get: vi.fn(), put: vi.fn(), post: vi.fn() } }));
 
-describe("dados cadastrais do Asaas", () => {
-  const cadastro: CadastroAsaas = { Nome:"Titular Teste", Email:"titular@example.com", CpfCnpj:"",
-    Nascimento:"", TipoEmpresa:"", Celular:"", RendaMensal:0, Rua:"", Numero:"",
-    Bairro:"", Cep:"", Complemento:"" };
-  it("consulta somente os dados do usuário autenticado sem depender da sessão local", async () => {
-    vi.mocked(api.get).mockResolvedValue({data:{...cadastro, Nome:"  TITULAR TESTE  ", Email:"  TITULAR@EXAMPLE.COM  "}});
-    expect(await consultarDadosCadastraisAsaas()).toEqual(cadastro);
-    expect(api.get).toHaveBeenCalledWith("/pagamentos-agendamento/dados-cadastrais");
+describe("Stripe Connect",()=>{
+  it("cria conta conectada com autorização de prefill",async()=>{
+    vi.mocked(api.post).mockResolvedValueOnce({data:{contaStripe:"acct_teste"}});
+    expect(await conectarContaRecebedora("PJ")).toBe("acct_teste");
+    expect(api.post).toHaveBeenCalledWith("/pagamentos-agendamento/conectar-stripe",{TipoPessoa:"PJ",AutorizaDados:true});
   });
-  it("corrige o nome legado em maiúsculas e preserva a grafia intencional das marcas", async () => {
-    vi.mocked(api.get).mockResolvedValueOnce({data:{...cadastro, Nome:"BELEZA +"}});
-    expect((await consultarDadosCadastraisAsaas()).Nome).toBe("Beleza +");
-    vi.mocked(api.get).mockResolvedValueOnce({data:{...cadastro, Nome:"NexoCeo"}});
-    expect((await consultarDadosCadastraisAsaas()).Nome).toBe("NexoCeo");
+  it("solicita sessão efêmera para a conta autenticada",async()=>{
+    const data={clientSecret:"secret_test",publishableKey:"pk_test_fake"};
+    vi.mocked(api.post).mockResolvedValueOnce({data});
+    expect(await criarSessaoStripeConnect()).toEqual(data);
+    expect(api.post).toHaveBeenCalledWith("/pagamentos-agendamento/sessao-connect");
   });
-  it("salva os complementos no banco sem criar subconta", async () => {
-    vi.mocked(api.put).mockResolvedValue({data:undefined});
-    const atualizado = {...cadastro,Rua:"Rua de teste",Numero:"10"};
-    await salvarDadosCadastraisAsaas({...atualizado, Nome:"TITULAR TESTE", Email:"TITULAR@EXAMPLE.COM"});
-    expect(api.put).toHaveBeenCalledWith("/pagamentos-agendamento/dados-cadastrais",atualizado);
-  });
-  it("normaliza nome e e-mail também ao criar a conta recebedora", async () => {
-    vi.mocked(api.post).mockResolvedValue({data:undefined});
-    await conectarContaRecebedora({...cadastro, Nome:"TITULAR TESTE", Email:" TITULAR@EXAMPLE.COM "});
-    expect(api.post).toHaveBeenCalledWith("/pagamentos-agendamento/conectar-asaas", cadastro);
+  it("consulta situação sem criar conta ou cobrar",async()=>{
+    vi.mocked(api.get).mockResolvedValueOnce({data:config});
+    expect(await consultarMinhaConfiguracaoPagamento()).toEqual(config);
+    expect(api.get).toHaveBeenCalledWith("/pagamentos-agendamento/minha-configuracao");
   });
 });
-
-  describe("sincronização Asaas", () => {
-    it("sincroniza automaticamente a conta e preserva o diagnóstico retornado pelo backend", async () => {
-      const data = {...config, ContaConectada:false, OnlineDisponivel:false, Diagnostico:{Codigo:"ASAAS_HTTP",Mensagem:"Chave API recusada",HttpAsaas:401}};
-      vi.mocked(api.post).mockResolvedValueOnce({data});
-      expect(await consultarMinhaConfiguracaoPagamento()).toEqual(data);
-      expect(api.post).toHaveBeenCalledWith("/pagamentos-agendamento/minha-configuracao");
-    });
-  });
 
 describe("salvamento da modalidade de pagamento", () => {
   it("devolve a configuração persistida no PUT sem nova consulta", async () => {

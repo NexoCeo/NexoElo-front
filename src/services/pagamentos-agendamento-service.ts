@@ -1,13 +1,13 @@
 import api from "./api";
-import { normalizeUserData } from "@/context/UserContext";
 
 export type ModalidadePagamento = "PRESENCIAL" | "ONLINE" | "AMBOS";
 export type ConfiguracaoPagamento = {
   Modalidade: ModalidadePagamento;
   OnlineDisponivel: boolean;
   ContaConectada: boolean;
-  ContaAsaas?: string | null;
-  Diagnostico?: { Codigo: string; Mensagem: string; Etapa?: string; HttpAsaas?: number; CodigoAsaas?: string; Situacao?: { General?: string; CommercialInfo?: string; BankAccountInfo?: string; Documentation?: string } } | null;
+  ContaStripe?: string | null;
+  PixDisponivel?: boolean;
+  CartaoDisponivel?: boolean;
   TarifaCartaoBps?: number;
   TarifaCartaoFixaCentavos?: number;
   TarifaPixCentavos?: number;
@@ -18,15 +18,10 @@ export type ConfiguracaoPagamento = {
 
 // Mesmo arredondamento do backend. Esta é uma prévia; o backend define o valor final.
 export type MeioOnline = "PIX" | "CREDIT_CARD";
-export type CadastroAsaas = {
-  Nome: string; Email: string; CpfCnpj: string; Nascimento: string; TipoEmpresa: string;
-  Celular: string; RendaMensal: number; Rua: string; Numero: string; Bairro: string; Cep: string; Complemento: string;
-};
-export type DocumentoAsaas = { id?:string; tipo?: string; status?: string; descricao?: string; url?: string | null; envioApi?:boolean };
 export function calcularTotalOnline(valorServico: number, config: ConfiguracaoPagamento, meio: MeioOnline = "CREDIT_CARD") {
   const centavos = Math.round(valorServico * 100);
-  const percentual = meio === "PIX" ? (config.TarifaPixBps ?? 0) : (config.TarifaCartaoBps ?? 299);
-  const fixa = meio === "PIX" ? (config.TarifaPixCentavos ?? 199) : (config.TarifaCartaoFixaCentavos ?? 49);
+  const percentual = meio === "PIX" ? (config.TarifaPixBps ?? 119) : (config.TarifaCartaoBps ?? 399);
+  const fixa = meio === "PIX" ? (config.TarifaPixCentavos ?? 0) : (config.TarifaCartaoFixaCentavos ?? 39);
   if (!Number.isSafeInteger(centavos) || centavos <= 0 ||
       !Number.isSafeInteger(percentual) || percentual < 0 || percentual >= 10000 ||
       !Number.isSafeInteger(fixa) || fixa < 0) return null;
@@ -52,7 +47,7 @@ export async function consultarPagamentoPublico(recebedorId: number) {
   return data;
 }
 export async function consultarMinhaConfiguracaoPagamento() {
-  const { data } = await api.post<ConfiguracaoPagamento>("/pagamentos-agendamento/minha-configuracao");
+  const { data } = await api.get<ConfiguracaoPagamento>("/pagamentos-agendamento/minha-configuracao");
   return data;
 }
 export async function salvarModalidadePagamento(modalidade: ModalidadePagamento): Promise<ConfiguracaoPagamento> {
@@ -64,27 +59,14 @@ export async function salvarModalidadePagamento(modalidade: ModalidadePagamento)
   }
   return response.data;
 }
-export async function consultarDadosCadastraisAsaas(): Promise<CadastroAsaas> {
-  const { data } = await api.get<CadastroAsaas>("/pagamentos-agendamento/dados-cadastrais");
-  return normalizeUserData(data);
+export async function conectarContaRecebedora(tipoPessoa: "PF"|"PJ") {
+  const {data}=await api.post<{contaStripe:string}>("/pagamentos-agendamento/conectar-stripe",{TipoPessoa:tipoPessoa,AutorizaDados:true});
+  if(!data.contaStripe)throw new Error("Conta Stripe não retornada.");
+  return data.contaStripe;
 }
-export async function salvarDadosCadastraisAsaas(cadastro: CadastroAsaas) {
-  await api.put("/pagamentos-agendamento/dados-cadastrais", normalizeUserData(cadastro));
-}
-export async function conectarContaRecebedora(cadastro: CadastroAsaas) {
-  await api.post("/pagamentos-agendamento/conectar-asaas", normalizeUserData(cadastro));
-}
-export async function lerSituacaoContaAsaas() {
-  const {data}=await api.get<ConfiguracaoPagamento>("/pagamentos-agendamento/minha-configuracao");
-  return data;
-}
-export async function enviarDocumentoAsaas(id:string,arquivo:File) {
-  const form=new FormData();
-  form.append("arquivo",arquivo);
-  await api.post(`/pagamentos-agendamento/documentos-asaas/${encodeURIComponent(id)}`,form);
-}
-export async function consultarDocumentosAsaas() {
-  const { data } = await api.get<DocumentoAsaas[]>("/pagamentos-agendamento/documentos-asaas");
+export async function criarSessaoStripeConnect() {
+  const {data}=await api.post<{clientSecret:string;publishableKey:string}>("/pagamentos-agendamento/sessao-connect");
+  if(!data.clientSecret||!data.publishableKey?.startsWith("pk_"))throw new Error("Sessão Stripe indisponível.");
   return data;
 }
 export async function registrarPagamentoPresencial(agendamentoId: number) {
@@ -99,11 +81,13 @@ export async function iniciarPagamentoOnline(agendamentoId: number, meio?: MeioO
     const novo=(error as {response?:{status?:number;data?:{codigo?:string;valorServico?:number;tarifa?:number;total?:number}}}).response;
     if(novo?.status!==409 || novo.data?.codigo!=="TOTAL_ALTERADO" || typeof novo.data.total!=="number" || typeof novo.data.valorServico!=="number" || typeof novo.data.tarifa!=="number")throw error;
     const moeda=(v:number)=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
-    if(!window.confirm(`O valor foi atualizado. Confira antes de pagar:\nAgendamento: ${moeda(novo.data.valorServico)}\nTarifa Asaas: ${moeda(novo.data.tarifa)}\nTotal: ${moeda(novo.data.total)}\n\nDeseja continuar com este valor?`))throw error;
+    if(!window.confirm(`O valor foi atualizado. Confira antes de pagar:\nAgendamento: ${moeda(novo.data.valorServico)}\nTarifa Stripe: ${moeda(novo.data.tarifa)}\nTotal: ${moeda(novo.data.total)}\n\nDeseja continuar com este valor?`))throw error;
     ({data}=await api.post<{url:string}>(path,{...body,TotalEsperadoCentavos:Math.round(novo.data.total*100)}));
   }
-  if (!data.url) throw new Error("O Asaas não retornou uma página de pagamento.");
-  window.location.assign(data.url);
+  if (!data.url) throw new Error("A Stripe não retornou uma página de pagamento.");
+  const url=new URL(data.url);
+  if(url.protocol!=="https:"||url.hostname!=="checkout.stripe.com")throw new Error("URL de checkout inválida.");
+  window.location.assign(url.href);
 }
 export type EstadoPagamento = {
   status: "NAO_INICIADO" | "PENDENTE" | "PAGO" | "FALHOU" | "REEMBOLSADO";
@@ -129,16 +113,3 @@ export async function confirmarRecebimentoPresencial(agendamentoId: number) {
   await api.patch(`/pagamentos-agendamento/agendamento/${agendamentoId}/confirmar-presencial`);
 }
 
-export type RepasseAsaas = {
-  Habilitado: boolean; ContaDisponivel: boolean; Ativo: boolean; Elegivel?: boolean;
-  Saldo?: number | null; TipoChave?: string; ChaveMascarada?: string;
-  UltimoStatus?: string | null; UltimoValor?: number | null;
-};
-export async function consultarRepassesAsaas() {
-  const {data} = await api.get<RepasseAsaas>("/pagamentos-agendamento/repasses");
-  return data;
-}
-export async function configurarRepassesAsaas(ativo: boolean, autorizou: boolean) {
-  const {data} = await api.put<RepasseAsaas>("/pagamentos-agendamento/repasses",{Ativo:ativo,Autorizou:autorizou});
-  return data;
-}
