@@ -172,7 +172,7 @@
 }
 /* At exceptionally short viewport heights (e.g. mobile keyboard), allow the
    outer overlay to move rather than clip controls or scroll the card itself. */
-@media(max-height:440px){
+@media(max-height:480px){
   .profileBackdrop{overflow-y:auto;place-items:start center}
-  .profileDialog{max-height:none;height:auto;min-height:340px;margin:auto 0}
+  .profileDialog{max-height:none;height:auto;min-height:365px;margin:auto 0}
 }
