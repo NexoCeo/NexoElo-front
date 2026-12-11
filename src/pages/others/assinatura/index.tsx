@@ -202,23 +202,23 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
           const PlanIcon = plano.id === "ESSENCIAL" ? LuCalendarDays : plano.id === "INTERMEDIARIO" ? LuZap : LuCrown;
           const tokensWhatsApp = limiteTokensWhatsApp(plano.id);
           return (
-            <article key={plano.id} className={`${styles.card} ${plano.id === "INTERMEDIARIO" ? styles.featured : ""}`}>
+            <article key={plano.id} className={`${styles.card} ${plano.id === "ESSENCIAL" ? styles.essential : plano.id === "INTERMEDIARIO" ? styles.featured : styles.premium}`}>
               <div className={styles.cardTop}>
                 <div className={styles.planIdentity}>
-                  <PlanIcon className={`${styles.planIcon} ${plano.id === "ESSENCIAL" ? styles.essentialIcon : plano.id === "INTERMEDIARIO" ? styles.intermediateIcon : styles.premiumIcon}`} aria-hidden="true" />
+                  <PlanIcon className={styles.planIcon} aria-hidden="true" />
                   <h3 className={styles.cardName}>{nomes[plano.id] ?? plano.nome}</h3>
                 </div>
                 {atual ? <span className={styles.tag}>{t("subscription.current")}</span> : plano.id === "INTERMEDIARIO" ? <span className={styles.tag}>{t("subscription.mostPopular")}</span> : null}
               </div>
-              <p className={styles.price}>{reais.format(plano.valor)} <small>/{t("subscription.month")}</small></p>
               <p className={styles.description}>
                 {plano.id === "ESSENCIAL" ? t("subscription.essentialDesc") :
                  plano.id === "INTERMEDIARIO" ? t("subscription.intermediateDesc") :
                  t("subscription.premiumDesc")}
               </p>
+              <p className={styles.price}>{reais.format(plano.valor)} <small>/{t("subscription.month")}</small></p>
               <ul className={styles.features}>
                 <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> {plano.id === "PREMIUM" ? t("subscription.allServices") : `${plano.id === "ESSENCIAL" ? 4 : 8} ${t("subscription.services").toLowerCase()}`}</li>
-                <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /><span>{plano.id === "PREMIUM" ? t("subscription.allPros") : `${plano.id === "ESSENCIAL" ? 2 : 4} ${t("subscription.professionals")}`} <span className={styles.comingSoon}>{t("subscription.companyOnly")}</span></span></li>
+                <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /><span className={styles.companyFeature}><span>{plano.id === "PREMIUM" ? t("subscription.allPros") : `${plano.id === "ESSENCIAL" ? 2 : 4} ${t("subscription.professionals")}`}</span><span className={styles.companyBadge}>{t("subscription.companyOnly")}</span></span></li>
                 {plano.relatorios && (
                   <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{t("subscription.reports")}</span></li>
                 )}
