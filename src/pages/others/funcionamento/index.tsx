@@ -28,6 +28,7 @@ import {
 } from "@/services/funcionamento-service";
 import type { DiaFuncionamentoKey, FuncionamentoConfig, FuncionamentoIntervalo, TipoPausa } from "@/types/funcionamento";
 import styles from "./style.module.css";
+import ConfigBlock from "@/components/config-block";
 import { useLanguage } from "@/context/LanguageContext";
 import LoadingState from "@/components/loading-state";
 import { usePageRevalidation } from "@/hooks/usePageRevalidation";
@@ -642,9 +643,7 @@ export default function Funcionamento() {
             <LoadingState label={t("hours.loading")} variant="hours" embedded />
           ) : (
             <>
-              <details className={styles.configCard} open={expandedBlock==="availability"}>
-                <summary className={styles.configToggle} onClick={event=>{event.preventDefault();if(!saving)setExpandedBlock(current=>current==="availability"?null:"availability");}}><FaSlidersH aria-hidden="true"/><span>{"Disponibilidade de atendimento"}</span><FaChevronDown aria-hidden="true"/></summary>
-                <div className={styles.configBody}>
+              <ConfigBlock title={"Disponibilidade de atendimento"} icon={<FaSlidersH aria-hidden="true"/>} open={expandedBlock==="availability"} disabled={saving} onToggle={()=>setExpandedBlock(current=>current==="availability"?null:"availability")} bodyClassName={styles.configBody}>
                   <div className={styles.availabilityOptions}>
                   <button type="button" disabled={loading || saving || !config} aria-pressed={!temHorariosPersonalizados}
                     onClick={() => chooseAvailabilityMode("padrao")}
@@ -661,11 +660,8 @@ export default function Funcionamento() {
                 </div>
 
 
-                </div>
-              </details>
-              <details className={styles.configCard} open={expandedBlock==="days"}>
-                <summary className={styles.configToggle} onClick={event=>{event.preventDefault();if(!saving)setExpandedBlock(current=>current==="days"?null:"days");}}><FaCalendarAlt aria-hidden="true"/><span>{t("hours.daysTitle")}</span><FaChevronDown aria-hidden="true"/></summary>
-                <div className={styles.configBody}>
+                </ConfigBlock>
+              <ConfigBlock title={t("hours.daysTitle")} icon={<FaCalendarAlt aria-hidden="true"/>} open={expandedBlock==="days"} disabled={saving} onToggle={()=>setExpandedBlock(current=>current==="days"?null:"days")} bodyClassName={styles.configBody}>
                   <div className={`${styles.cardHeader} ${styles.daysQuickActions}`}>
                     {temHorariosPersonalizados && <button type="button" className={`${styles.customizeButton} ${styles.daysCustomize}`} style={{minHeight:28,padding:"4px 12px",background:"#2563eb",color:"#fff",border:0}} disabled={saving} onClick={openCustomModalFromDays}>Personalizar</button>}
                 </div>
@@ -698,12 +694,9 @@ export default function Funcionamento() {
                   </div>
 
 
-                </div>
-              </details>
+                </ConfigBlock>
 
-              <details className={styles.configCard} open={expandedBlock==="times"}>
-                <summary className={styles.configToggle} onClick={event=>{event.preventDefault();if(!saving)setExpandedBlock(current=>current==="times"?null:"times");}}><FaClock aria-hidden="true"/><span>{t("hours.timeTitle")}</span><FaChevronDown aria-hidden="true"/></summary>
-                <div className={styles.configBody}>
+              <ConfigBlock title={t("hours.timeTitle")} icon={<FaClock aria-hidden="true"/>} open={expandedBlock==="times"} disabled={saving} onToggle={()=>setExpandedBlock(current=>current==="times"?null:"times")} bodyClassName={styles.configBody}>
                   <div className={styles.cardHeader}><span className={styles.duration} style={{ color: theme.colors.primary }}>
                     <FaClock aria-hidden="true" /> {formatDuration(expedienteTotal)}
                   </span>
@@ -723,14 +716,11 @@ export default function Funcionamento() {
                 </div>
 
 
-                </div>
-              </details>
+                </ConfigBlock>
 
               
 
-              <details className={styles.configCard} open={expandedBlock==="breaks"}>
-                <summary className={styles.configToggle} onClick={event=>{event.preventDefault();if(!saving)setExpandedBlock(current=>current==="breaks"?null:"breaks");}}><FaCoffee aria-hidden="true"/><span>{t("hours.breaksTitle")}</span><FaChevronDown aria-hidden="true"/></summary>
-                <div className={styles.configBody}>
+              <ConfigBlock title={t("hours.breaksTitle")} icon={<FaCoffee aria-hidden="true"/>} open={expandedBlock==="breaks"} disabled={saving} onToggle={()=>setExpandedBlock(current=>current==="breaks"?null:"breaks")} bodyClassName={styles.configBody}>
                   <div className={styles.cardHeader}><button type="button" className={styles.addButton} disabled={saving} onClick={addIntervalo}>
                     <FaPlus aria-hidden="true" /> {t("hours.breakAdd")}
                   </button>
@@ -753,8 +743,7 @@ export default function Funcionamento() {
                 )}
 
 
-                </div>
-              </details>
+                </ConfigBlock>
             </>
           )}
         </form>

@@ -4,11 +4,12 @@ import { formatEmailDisplay, formatPersonName } from "@/context/UserContext";
 import {
   conectarContaRecebedora, consultarMinhaConfiguracaoPagamento, consultarDocumentosAsaas,
   consultarDadosCadastraisAsaas, salvarDadosCadastraisAsaas,
-  salvarModalidadePagamento, listarPagamentosPresenciaisPendentes, confirmarRecebimentoPresencial,
-  type PagamentoPresencialPendente, type ConfiguracaoPagamento,
+  salvarModalidadePagamento, type ConfiguracaoPagamento,
   type ModalidadePagamento, type CadastroAsaas, type DocumentoAsaas
 } from "@/services/pagamentos-agendamento-service";
 import styles from "./style.module.css";
+import ConfigBlock, { ConfigBlocksSkeleton } from "@/components/config-block";
+import { FaWallet, FaCreditCard } from "react-icons/fa";
 
 const MODALIDADES: { value: ModalidadePagamento; title: string; description: string }[] = [
   { value: "PRESENCIAL", title: "Pagamento presencial", description: "O cliente paga no estabelecimento após o atendimento." },
@@ -36,25 +37,8 @@ export default function ConfiguracaoPagamentos() {
     setConfig(data); setModo(data.Modalidade);
     return data;
   }
-  const [recebimentos, setRecebimentos] = useState<PagamentoPresencialPendente[]>([]);
-  const [confirmando, setConfirmando] = useState<number | null>(null);
-  useEffect(() => {
-    let active = true;
-    void listarPagamentosPresenciaisPendentes()
-      .then(items => {if(active) setRecebimentos(items);})
-      .catch(() => undefined);
-    return () => {active=false;};
-  }, []);
-  async function confirmarRecebimento(id: number) {
-    try {
-      setConfirmando(id);
-      await confirmarRecebimentoPresencial(id);
-      setRecebimentos(items => items.filter(item => item.AgendamentoId !== id));
-      showNotification({type:"success",title:"Pagamento registrado",message:"Recebimento presencial confirmado."});
-    } catch {
-      showNotification({type:"error",title:"Não foi possível confirmar",message:"Verifique a situação do pagamento antes de tentar novamente."});
-    } finally {setConfirmando(null);}
-  }
+  const [expanded, setExpanded] = useState<"asaas" | "modalidade" | null>(null);
+  const toggle = (key: "asaas" | "modalidade") => setExpanded(current => current === key ? null : key);
 
   useEffect(() => {
     let active = true;
@@ -79,6 +63,7 @@ export default function ConfiguracaoPagamentos() {
       const data = await salvarModalidadePagamento(modo);
       setConfig(data);
       setModo(data.Modalidade);
+      setExpanded(null);
       showNotification({type:"success",title:"Pagamento configurado",message:"As opções foram atualizadas para os próximos agendamentos."});
     } catch(error) {
       showNotification({type:"error",title:"Não foi possível salvar",message:mensagemErro(error)});
@@ -129,11 +114,8 @@ export default function ConfiguracaoPagamentos() {
 
   return (
     <main className={styles.page}>
-      <h1>Formas de pagamento</h1>
-      <p className={styles.subtitle}>Defina como seus clientes poderão pagar pelos agendamentos. A assinatura do NexoElo não é afetada.</p>
-      {loading ? <div aria-busy="true" role="status" aria-label="Carregando formas de pagamento"><section className={styles.panel}><h2>Recebimentos pelo Asaas</h2><div role="status" aria-label={"Carregando conta"} aria-busy="true" style={{display:"grid",gap:10,minWidth:0}}>{Array.from({length:3},(_,index)=><div key={index} aria-hidden="true" style={{height:48,borderRadius:9,background:"var(--theme-surface-muted, var(--theme-background2))",border:"1px solid var(--theme-bottom)"}} />)}</div></section><section className={styles.panel}><h2>Quais pagamentos deseja aceitar?</h2><div role="status" aria-label={"Carregando modalidades"} aria-busy="true" style={{display:"grid",gap:10,minWidth:0}}>{Array.from({length:4},(_,index)=><div key={index} aria-hidden="true" style={{height:48,borderRadius:9,background:"var(--theme-surface-muted, var(--theme-background2))",border:"1px solid var(--theme-bottom)"}} />)}</div></section><section className={styles.panel}><h2>Pagamentos presenciais pendentes</h2><div role="status" aria-label={"Carregando recebimentos"} aria-busy="true" style={{display:"grid",gap:10,minWidth:0}}>{Array.from({length:2},(_,index)=><div key={index} aria-hidden="true" style={{height:48,borderRadius:9,background:"var(--theme-surface-muted, var(--theme-background2))",border:"1px solid var(--theme-bottom)"}} />)}</div></section></div> : <>
-        <section className={styles.panel}>
-          <h2>Recebimentos pelo Asaas</h2>
+      {loading ? <ConfigBlocksSkeleton count={2} label="Carregando formas de pagamento"/> : <>
+        <ConfigBlock title="Recebimentos pelo Asaas" icon={<FaWallet aria-hidden="true"/>} open={expanded==="asaas"} onToggle={()=>toggle("asaas")} disabled={criando||salvandoCadastro||consultando||saving} bodyClassName={styles.panel}>
           <p>O dinheiro dos atendimentos online será direcionado à sua conta de recebimento, não à conta usada na assinatura do NexoElo.</p>
           <p className={styles.state}>{config?.ContaConectada ? "Conta recebedora aprovada pelo Asaas" :
             config?.ContaAsaas ? "Conta cadastrada, aprovação ainda não confirmada" : "Nenhuma conta recebedora cadastrada"}</p>
@@ -177,9 +159,9 @@ export default function ConfiguracaoPagamentos() {
                 doc.status!=="APPROVED"&&<small>Se for exigido envio sem link, contate o suporte.</small>}
             </div>)}
           </div>}
-        </section>
-        <section className={styles.panel}>
-          <h2>Quais pagamentos deseja aceitar?</h2>
+        </ConfigBlock>
+        <ConfigBlock title="Quais pagamentos deseja aceitar?" icon={<FaCreditCard aria-hidden="true"/>} open={expanded==="modalidade"} onToggle={()=>toggle("modalidade")} disabled={saving||consultando||criando||salvandoCadastro} bodyClassName={styles.panel}>
+          <p>Defina como seus clientes poderão pagar pelos agendamentos. A assinatura do NexoElo não é afetada.</p>
           <div className={styles.options}>
             {MODALIDADES.map(item => (
               <label key={item.value} className={styles.option}>
@@ -193,27 +175,7 @@ export default function ConfiguracaoPagamentos() {
           </div>
           <button type="button" className={styles.primary} disabled={saving || consultando || !config || modo === config.Modalidade}
             onClick={() => void salvar()}>{saving ? "Salvando..." : "Salvar configuração"}</button>
-        </section>
-        <section className={styles.panel}>
-          <h2>Pagamentos presenciais pendentes</h2>
-          <p>Confirme somente valores que já foram recebidos diretamente no estabelecimento.</p>
-          {recebimentos.length === 0 ? <p>Nenhum recebimento pendente.</p> :
-            <div className={styles.receivables}>
-              {recebimentos.map(item => (
-                <div className={styles.receivable} key={item.AgendamentoId}>
-                  <span>
-                    <strong>{item.Cliente} · Agendamento #{item.AgendamentoId}</strong>
-                    <small>{new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short"}).format(new Date(item.DataAgendamento))}</small>
-                  </span>
-                  <strong>{item.Valor.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</strong>
-                  <button type="button" className={styles.secondary} disabled={confirmando !== null}
-                    onClick={() => void confirmarRecebimento(item.AgendamentoId)}>
-                    {confirmando === item.AgendamentoId ? "Confirmando..." : "Marcar como recebido"}
-                  </button>
-                </div>
-              ))}
-            </div>}
-        </section>
+        </ConfigBlock>
       </>}
     </main>
   );

@@ -197,7 +197,7 @@ function PaymentStatusCard({groups,total,pt,available,money,amount,resetKey}:{gr
         </ExpandableMetricSubcard>;
       })}
     </div>
-    <p className={styles.note}>{pt?"Valores dos serviços concluídos, agrupados pela situação de pagamento registrada. Valores sem confirmação não representam pagamentos recebidos.":"Completed service values grouped by recorded payment status. Unconfirmed values do not represent received payments."}</p>
+    <p className={styles.note}>{pt?"Atendimentos concluídos são considerados pagos para fins de análise. A classificação não comprova recebimento pelo Asaas.":"Completed appointments count as paid for analysis. This classification does not confirm receipt via Asaas."}</p>
   </FixedScrollableMetricPanel>;
 }
 
@@ -735,7 +735,7 @@ export default function AnaliseDados() {
   const projectionTotal = recordedRevenue + projectionFuture;
   const projectionShare = projectionTotal > 0 ? Math.max(0,Math.min(100,100*recordedRevenue/projectionTotal)) : 0;
   const cancelled = metricsHistory.filter(item => item.Status?.toUpperCase() === "CANCELADO");
-  const paymentStatus = (item: Agendamento) => (item.StatusPagamento ?? "").trim().toUpperCase();
+  const paymentStatus = (item: Agendamento) => item.Status?.trim().toUpperCase()==="CONCLUIDO" ? "PAGO" : (item.StatusPagamento ?? "").trim().toUpperCase();
   const paidBookings = concludedHistory.filter(item => ["PAGO","PAID","CONFIRMADO","SUCCEEDED","RECEBIDO"].includes(paymentStatus(item)));
   const pendingBookings = concludedHistory.filter(item => paymentStatus(item)==="PENDENTE");
   const receivedValue = paidBookings.reduce((sum,item)=>sum+amount(item),0);
