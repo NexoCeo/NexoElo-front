@@ -110,6 +110,16 @@ describe("Relatorios", () => {
     expect(clickSpy).toHaveBeenCalledOnce();
   });
 
+  it("mostra a referência do erro real dentro da pré-visualização", async () => {
+    const body = new Blob([], { type: "application/json" });
+    Object.defineProperty(body, "text", { value: async () => JSON.stringify({ referencia: "relatorio-teste-123" }) });
+    serviceMocks.gerarRelatorioPdf.mockRejectedValueOnce({ isAxiosError: true, response: { status: 500, data: body } });
+    render(<Relatorios />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Visualizar" }))[0]);
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText(/relatorio-teste-123/)).toBeInTheDocument();
+  });
+
   it("notifica quando o relatorio nao pode ser gerado", async () => {
     serviceMocks.gerarRelatorioPdf.mockRejectedValueOnce(new Error("indisponivel"));
 

@@ -121,11 +121,23 @@ export default function Relatorios() {
     return () => document.removeEventListener("keydown", handleEscape);
   }, [modalOpen]);
 
-  function mensagemErro(errorValue: unknown) {
-    if (isAxiosError(errorValue) && errorValue.response?.status === 403) {
-      return t("reports.forbidden");
-    }
-
+  async function mensagemErro(errorValue: unknown) {
+    if (!isAxiosError(errorValue)) return t("reports.error");
+    const status = errorValue.response?.status;
+    if (status === 403) return t("reports.forbidden");
+    if (status === 401) return lang === "pt" ? "Sessão expirada. Entre novamente." : "Session expired. Sign in again.";
+    if (status === 400) return lang === "pt" ? "Confira o período selecionado para gerar o relatório." : "Check the selected report period.";
+    if (!errorValue.response) return lang === "pt" ? "Não foi possível conectar ao servidor. Tente novamente." : "Unable to connect to the server. Try again.";
+    // PDF requests return JSON errors as blobs. Show only a safe diagnostic
+    // reference; internal exception details stay in the server logs.
+    try {
+      const body = errorValue.response.data;
+      const data = body instanceof Blob ? JSON.parse(await body.text()) : body;
+      const reference = data?.referencia;
+      if (typeof reference === "string" && /^[a-zA-Z0-9:_-]{1,100}$/.test(reference)) {
+        return `${t("reports.error")} ${lang === "pt" ? "Referência" : "Reference"}: ${reference}`;
+      }
+    } catch { /* Fall back to the translated message. */ }
     return t("reports.error");
   }
 
@@ -146,7 +158,7 @@ export default function Relatorios() {
         message: `${relatorio.titulo} ${t("reports.readyDesc")}`,
       });
     } catch (errorValue) {
-      const message = mensagemErro(errorValue);
+      const message = await mensagemErro(errorValue);
       setError(message);
       showNotification({ type: "error", title: t("reports.failed"), message });
     } finally {
@@ -168,7 +180,7 @@ export default function Relatorios() {
         message: `${relatorio.titulo} ${t("reports.downloading")}`,
       });
     } catch (errorValue) {
-      const message = mensagemErro(errorValue);
+      const message = await mensagemErro(errorValue);
       setError(message);
       showNotification({ type: "error", title: t("reports.downloadFailed"), message });
     } finally {
@@ -323,6 +335,7 @@ export default function Relatorios() {
                 </div>
               ) : error ? (
                 <div className={styles.previewFeedback}>
+                  <p role="status" style={{maxWidth:"90%",textAlign:"center"}}>{error}</p>
                   <button type="button" onClick={() => visualizarRelatorio(relatorioAtivo)}>
                     {t("reports.retry")}
                   </button>
