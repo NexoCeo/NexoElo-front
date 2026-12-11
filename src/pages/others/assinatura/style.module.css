@@ -16,7 +16,9 @@
 .essential{--plan-accent:var(--theme-warning);--plan-button:var(--theme-warning);border-color:var(--theme-bottom)}
 .featured{--plan-accent:var(--theme-primary);--plan-button:var(--theme-primary);border-color:var(--plan-accent);background:linear-gradient(150deg,var(--theme-background2),var(--theme-primary-soft))}
 .premium{--plan-accent:var(--theme-success);--plan-button:var(--theme-success);border-color:var(--plan-accent);background:linear-gradient(150deg,var(--theme-background2),var(--theme-success-soft))}
-.cardTop{display:flex;justify-content:space-between;align-items:flex-start;gap:7px;flex:0 0 54px;min-width:0}
+.cardTop{display:grid;grid-template-rows:22px 1fr;gap:8px;flex:0 0 80px;min-width:0}
+.planTagSlot{display:flex;align-items:center;justify-content:center;min-width:0}
+.planTagSlot .tag{padding:4px 9px;line-height:1.2}
 .planIdentity{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
 .planIcon{width:24px;height:24px;flex-shrink:0;stroke-width:2}
 .planIcon{color:var(--plan-accent)}
@@ -31,6 +33,7 @@
 .card>.button{flex:0 0 42px;margin-top:auto;background:var(--plan-button);color:var(--theme-on-primary)}
 .essential>.button{background:color-mix(in srgb,var(--theme-warning) 24%,var(--theme-background2));color:var(--theme-text);border:1px solid var(--theme-warning)}
 .card .tag{background:color-mix(in srgb,var(--plan-accent) 16%,var(--theme-background2));color:var(--plan-accent)}
+.card .recommendedTag{background:var(--theme-success-soft);color:var(--theme-success-text)}
 .feature{display:flex;align-items:start;gap:8px;font-size:12px;line-height:1.4;min-width:0;overflow-wrap:anywhere}
 .feature>svg{flex-shrink:0}
 .feature>span{min-width:0}
