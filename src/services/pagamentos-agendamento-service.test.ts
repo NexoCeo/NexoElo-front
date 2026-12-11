@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import api from "./api";
-import { calcularTotalOnline, consultarMinhaConfiguracaoPagamento, salvarModalidadePagamento, criarSessaoStripeConnect, conectarContaRecebedora, type ConfiguracaoPagamento } from "./pagamentos-agendamento-service";
+import { validarLinkOnboardingStripe, calcularTotalOnline, consultarMinhaConfiguracaoPagamento, salvarModalidadePagamento, criarSessaoStripeConnect, conectarContaRecebedora, type ConfiguracaoPagamento } from "./pagamentos-agendamento-service";
 
 const config: ConfiguracaoPagamento = {
   Modalidade: "AMBOS", OnlineDisponivel: true, ContaConectada: true,
@@ -71,5 +71,14 @@ describe("salvamento da modalidade de pagamento", () => {
     const erro=new Error("409");
     vi.mocked(api.put).mockRejectedValueOnce(erro);
     await expect(salvarModalidadePagamento("AMBOS")).rejects.toThrow("409");
+  });
+});
+
+describe("links oficiais de onboarding Stripe", () => {
+  it.each(["https://accounts.stripe.com/r/acct_teste#alu_test_exemplo","https://connect.stripe.com/setup/c/acct_teste/exemplo"])("aceita %s", link => {
+    expect(validarLinkOnboardingStripe(link).href).toBe(link);
+  });
+  it.each(["http://accounts.stripe.com/r/teste","https://connect.stripe.com.evil.example/setup","https://accounts.stripe.com@evil.example/r/teste","https://user@connect.stripe.com/setup","https://connect.stripe.com:8443/setup"])("bloqueia %s", link => {
+    expect(() => validarLinkOnboardingStripe(link)).toThrow();
   });
 });

@@ -70,13 +70,17 @@ export async function conectarContaRecebedora(tipoPessoa: "PF"|"PJ") {
   if(!data.contaStripe)throw new Error("Conta Stripe não retornada.");
   return data.contaStripe;
 }
+export function validarLinkOnboardingStripe(link: string): URL {
+  const url = new URL(link);
+  if (url.protocol !== "https:" || !["accounts.stripe.com","connect.stripe.com"].includes(url.hostname)
+      || url.port || url.username || url.password)
+    throw new Error("Link de cadastro Stripe inválido.");
+  return url;
+}
 // A URL é individual e de uso único; não guardar em storage ou logs.
 export async function continuarCadastroSeguroStripe() {
   const {data}=await api.post<{url:string}>("/pagamentos-agendamento/link-onboarding-stripe");
-  const url=new URL(data.url);
-  if(url.protocol!=="https:"||url.hostname!=="accounts.stripe.com"||url.username||url.password)
-    throw new Error("Link de cadastro Stripe inválido.");
-  window.location.assign(url.href);
+  window.location.assign(validarLinkOnboardingStripe(data.url).href);
 }
 export async function criarSessaoStripeConnect() {
   const {data}=await api.post<{clientSecret:string;publishableKey:string}>("/pagamentos-agendamento/sessao-connect");
