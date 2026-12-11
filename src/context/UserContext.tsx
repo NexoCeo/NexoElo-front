@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { AUTH_SESSION_INVALIDATED } from "@/services/auth-token";
+import { AUTH_SESSION_INVALIDATED, advanceAuthSessionGeneration } from "@/services/auth-token";
 import { formatDocumento } from "@/utils/documento-fiscal";
 
 
@@ -143,12 +143,14 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       setUsuarioState(usuarioFormatado);
       sessionStorage.setItem("usuario", JSON.stringify(usuarioFormatado));
     } else {
+      advanceAuthSessionGeneration();
       sessionStorage.removeItem("usuario");
       setUsuarioState(null);
     }
   }, []);
 
   const logout = useCallback(() => {
+    advanceAuthSessionGeneration();
     sessionStorage.removeItem("usuario");
     setUsuarioState(null);
   }, []);

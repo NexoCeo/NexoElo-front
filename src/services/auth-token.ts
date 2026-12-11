@@ -9,7 +9,11 @@ const USER_KEY = "usuario";
 export const AUTH_SESSION_INVALIDATED = "nexoelo:auth-session-invalidated";
 let sessionGeneration = 0;
 export function getAuthSessionGeneration() { return sessionGeneration; }
-export function advanceAuthSessionGeneration() { sessionGeneration++; }
+export const AUTH_SESSION_CHANGED = "nexoelo:auth-session-changed";
+export function advanceAuthSessionGeneration() {
+  sessionGeneration++;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(AUTH_SESSION_CHANGED));
+}
 export function notifyAuthSessionInvalidated() {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(AUTH_SESSION_INVALIDATED));
 }

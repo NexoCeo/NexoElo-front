@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNotification } from "@/context/NotificationContext";
 import { useUser } from "@/context/UserContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -36,7 +36,7 @@ export default function ConfiguracaoPagamentos(){
   const [atualizando,setAtualizando]=useState(false);
   const [falhaConsulta,setFalhaConsulta]=useState(false);
   const [verFormulario,setVerFormulario]=useState(false);
-  const instanceRef=useRef<ConnectInstance|null>(null);
+  const [formularioTipo,setFormularioTipo]=useState<"account-onboarding"|"account-management">("account-onboarding");
   const mensagem=(e:unknown)=>(e as {response?:{data?:{erro?:string}}})?.response?.data?.erro||"Não foi possível concluir a operação. Tente novamente.";
   const toggle=(key:Bloco)=>setExpanded(v=>v===key?null:key);
   async function atualizar(){
@@ -50,12 +50,12 @@ export default function ConfiguracaoPagamentos(){
     return()=>{active=false;};
   },[reload]);
   useEffect(()=>{
-    if(!config?.ContaStripe)return;
+    if(!config?.ContaStripe||!usuario?.Id)return;
     let active=true;
     setEmbedErro(false);
-    void inicializarStripeConnect().then(value=>{if(active){instanceRef.current=value;setInstance(value);}else void value.logout().catch(()=>{});}).catch(()=>{if(active)setEmbedErro(true);});
-    return()=>{active=false;const atual=instanceRef.current;instanceRef.current=null;if(atual)void atual.logout().catch(()=>{});setInstance(null);};
-  },[config?.ContaStripe,retry]);
+    void inicializarStripeConnect(usuario.Id,config.ContaStripe).then(value=>{if(active)setInstance(value);}).catch(()=>{if(active)setEmbedErro(true);});
+    return()=>{active=false;};
+  },[config?.ContaStripe,usuario?.Id,retry]);
   useEffect(()=>{if(instance)instance.update({appearance:{overlays:"dialog",variables:aparenciaStripe(themeName==="dark")}});},[instance,themeName]);
   useEffect(()=>{
     if(!config?.ContaStripe)return;
@@ -98,7 +98,7 @@ export default function ConfiguracaoPagamentos(){
     PENDENTE:{titulo:"Cadastro ainda não concluído",texto:"Clique em Continuar cadastro e, na interface da Stripe, em Adicionar dados. Complete os campos apresentados e envie para verificação.",tom:"warning"}
   };
   const resumo=estados[estado]??estados.PENDENTE;
-  const embedded=(name:Parameters<typeof StripeEmbedded>[0]["name"])=>instance?<StripeEmbedded instance={instance} name={name} onExit={()=>void atualizar().catch(()=>{})}/>:embedErro?<div><p>Os componentes da Stripe não estão disponíveis neste momento.</p><button type="button" className={styles.secondary} onClick={()=>setRetry(v=>v+1)}>Tentar novamente</button></div>:<p>Carregando interface da Stripe...</p>;
+  const embedded=(name:Parameters<typeof StripeEmbedded>[0]["name"])=>instance?<StripeEmbedded instance={instance} name={name} onExit={()=>{setVerFormulario(false);void atualizar().catch(()=>{});}}/>:embedErro?<div><p>Os componentes da Stripe não estão disponíveis neste momento.</p><button type="button" className={styles.secondary} onClick={()=>setRetry(v=>v+1)}>Tentar novamente</button></div>:<p>Carregando interface da Stripe...</p>;
   return <main className={styles.page}>
     {loading?<ConfigBlocksSkeleton count={4} label="Carregando pagamentos"/>:erroConfig?<section className={styles.panel} role="alert"><strong>Não foi possível carregar os pagamentos</strong><p>{erroConfig}</p><button type="button" className={styles.secondary} onClick={()=>setReload(v=>v+1)}>Tentar novamente</button></section>:<>
       <ConfigBlock title="Recebimentos pela Stripe" icon={<FaIdCard aria-hidden="true"/>} open={expanded==="cadastro"} onToggle={()=>toggle("cadastro")} disabled={busy} bodyClassName={styles.panel}>
@@ -128,12 +128,15 @@ export default function ConfiguracaoPagamentos(){
             <p>1. Abra o cadastro seguro abaixo. 2. Confira os dados do perfil e complete as informações solicitadas (documentos, identidade ou dados bancários, quando exigidos). 3. Envie as informações na própria interface da Stripe.</p>
             <p>A aprovação é consultada automaticamente a cada 30 segundos enquanto esta página estiver aberta e ao retornar à janela.</p>
             <div className={styles.statusActions}>
-              <button type="button" className={styles.primary} onClick={()=>setVerFormulario(v=>!v)}>{verFormulario?"Ocultar formulário":config.ContaConectada?"Gerenciar cadastro":"Continuar cadastro"}</button>
+              <button type="button" className={styles.primary} onClick={()=>{if(!verFormulario)setFormularioTipo(config.ContaConectada?"account-management":"account-onboarding");setVerFormulario(v=>!v);}}>{verFormulario?"Ocultar formulário":config.ContaConectada?"Gerenciar cadastro":"Continuar cadastro"}</button>
               <button type="button" className={styles.secondary} disabled={busy||atualizando} onClick={()=>void atualizarSituacao()}><FaSyncAlt aria-hidden="true"/> {atualizando?"Consultando...":"Atualizar situação"}</button>
             </div>
           </div>
-          {embedded("notification-banner")}
-          {verFormulario&&<section className={styles.stripeForm} aria-label="Formulário seguro da Stripe">{config.ContaConectada?embedded("account-management"):embedded("account-onboarding")}</section>}
+          {!verFormulario&&embedded("notification-banner")}
+          {verFormulario&&<section className={styles.stripeForm} aria-label="Formulário seguro da Stripe">
+            <p>Ao clicar em Adicionar dados, a Stripe poderá abrir uma janela segura para autenticação. Permita pop-ups deste site e mantenha esta página aberta. Após autenticar, continue o preenchimento aqui.</p>
+            {embedded(formularioTipo)}
+          </section>}
         </>}
       </ConfigBlock>
       <ConfigBlock title="Quais pagamentos deseja aceitar?" icon={<FaCreditCard aria-hidden="true"/>} open={expanded==="modalidade"} onToggle={()=>toggle("modalidade")} disabled={busy} bodyClassName={styles.panel}>

@@ -19,11 +19,24 @@
   ],
   "headers": [
     {
+      "source": "/((?!api/|uploads/|hubs/|assets/|.*\\.[^/]+$).*)",
+      "headers": [
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "unsafe-none"
+        }
+      ]
+    },
+    {
       "source": "/index.html",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "no-cache, no-store, must-revalidate"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "unsafe-none"
         }
       ]
     },
