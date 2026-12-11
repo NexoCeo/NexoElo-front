@@ -9,6 +9,35 @@ export const CARD_HEIGHT = Math.round(CARD_HEIGHT_CM / 2.54 * CARD_DPI);
 const W = 1500, H = 2200;
 const INK = "#09182c", MUTED = "#42536a", GREEN = "#08c99a", BLUE = "#0864ed";
 
+// Keep the provider identity inside the fixed card frame. Measure actual
+// rendered text instead of using character counts or shrinking the whole card.
+export function linhasNomeAgenda(name: string, measure: (value: string) => number, maxWidth: number): string[] {
+  const normalized = name.trim().replace(/\s+/g, " ") || "Agenda pública";
+  if (measure(normalized) <= maxWidth) return [normalized];
+
+  const words = normalized.split(" ");
+  let best: string[] | undefined;
+  let bestWidth = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const first = words.slice(0, i).join(" ");
+    const second = words.slice(i).join(" ");
+    const width = Math.max(measure(first), measure(second));
+    if (width <= maxWidth && width < bestWidth) {
+      best = [first, second];
+      bestWidth = width;
+    }
+  }
+  if (best) return best;
+
+  // If the full name cannot fit on two lines, keep only the first name.
+  if (measure(words[0]) <= maxWidth) return [words[0]];
+
+  // A single exceptionally long word is shortened, never stretched.
+  const characters = Array.from(words[0]);
+  while (characters.length && measure(characters.join("") + "…") > maxWidth) characters.pop();
+  return [characters.length ? characters.join("") + "…" : "…"];
+}
+
 // Canvas exports normally declare 96 DPI. Replace the PNG pHYs chunk so
 // print software can infer the intended physical dimensions at 300 DPI.
 function crc32(bytes: Uint8Array) {
@@ -120,9 +149,10 @@ export async function gerarCartaoAgenda(svg: SVGSVGElement, name: string, photoU
     // Provider identity, including the actual profile picture when available.
     round(220,105,1060,260,54);ctx.fillStyle="#ffffff";ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=gradient(220,105,1280,365);ctx.stroke();
     const py=137,ps=196, identityGap=37, nameMaxWidth=705;
-    let nameSize=88; font(750,nameSize);
-    while(nameSize>38 && ctx.measureText(name).width>nameMaxWidth){nameSize-=2;font(750,nameSize);}
-    const nameWidth=Math.min(ctx.measureText(name).width,nameMaxWidth);
+    const nameSize=88, nameLineHeight=96;
+    font(750,nameSize);
+    const nameLines=linhasNomeAgenda(name,value=>ctx.measureText(value).width,nameMaxWidth);
+    const nameWidth=Math.max(...nameLines.map(value=>ctx.measureText(value).width));
     const identityWidth=ps+identityGap*2+nameWidth;
     const px=(W-identityWidth)/2;
     const identityDivider=px+ps+identityGap;
@@ -138,7 +168,11 @@ export async function gerarCartaoAgenda(svg: SVGSVGElement, name: string, photoU
     }
     ctx.restore();line(identityDivider,150,identityDivider,320,INK,3);
     ctx.textAlign="left";
-    text(name,nameX,235,nameSize,750,INK,nameMaxWidth);ctx.textAlign="center";
+    nameLines.forEach((value,index)=>{
+      const y=235+(index-(nameLines.length-1)/2)*nameLineHeight;
+      text(value,nameX,y,nameSize,750,INK);
+    });
+    ctx.textAlign="center";
 
     // Main message: split heading to match the two-tone reference.
     font(800,100);

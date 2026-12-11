@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARD_WIDTH, CARD_HEIGHT, pngWithPrintDensity } from "./agenda-card";
+import { CARD_WIDTH, CARD_HEIGHT, pngWithPrintDensity, linhasNomeAgenda } from "./agenda-card";
 
 function chunk(kind: string, data: number[]) {
   const bytes = new Uint8Array(data.length + 12);
@@ -31,5 +31,23 @@ describe("cartão da agenda para impressão",()=>{
       offset+=size+12;
     }
     expect(kinds).toEqual(["IHDR","pHYs","IEND"]);
+  });
+});
+
+describe("nome do prestador no cartão",()=>{
+  const measure=(value:string)=>Array.from(value).length*10;
+  it("preserva nomes curtos em uma linha",()=>{
+    expect(linhasNomeAgenda("Beleza +",measure,100)).toEqual(["Beleza +"]);
+  });
+  it("distribui nomes maiores em até duas linhas sem exceder a largura",()=>{
+    const lines=linhasNomeAgenda("Studio Beleza Premium",measure,150);
+    expect(lines).toEqual(["Studio Beleza","Premium"]);
+    expect(lines.every(line=>measure(line)<=150)).toBe(true);
+  });
+  it("usa o primeiro nome quando o nome completo não cabe em duas linhas",()=>{
+    expect(linhasNomeAgenda("Studio Beleza Premium Internacional",measure,110)).toEqual(["Studio"]);
+  });
+  it("abrevia uma palavra excepcionalmente longa",()=>{
+    expect(linhasNomeAgenda("Estabelecimento",measure,80)).toEqual(["Estabel…"]);
   });
 });
