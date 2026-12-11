@@ -290,6 +290,7 @@ export default function Perfil() {
           onClose={closeModal}
           busy={saving}
           cropOpen={Boolean(cropSource)}
+          variant="profile"
         >
           <EntityEditorForm onSubmit={handleSubmit}>
             <EntityImageField
@@ -314,6 +315,7 @@ export default function Perfil() {
               ) : null}
             />
 
+            <div className={styles.profileFields}>
             <EntityEditorField label={prestador ? t("profile.tradeName") : t("profile.name")} icon={<FaUser />}>
               <input
                 type="text"
@@ -367,6 +369,8 @@ export default function Perfil() {
                 placeholder={t("profile.phonePlaceholder")}
               />
             </EntityEditorField>
+
+            </div>
 
             <EntityEditorSubmit disabled={!canSubmit}>
               {saving ? t("profile.saving") : t("common.save")}

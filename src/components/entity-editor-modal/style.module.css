@@ -129,3 +129,50 @@
 }
 .editorSubmit:disabled {opacity:.62;cursor:not-allowed}
 .editorSubmit:focus-visible {outline:2px solid var(--theme-focus);outline-offset:2px}
+
+/* Profile: retain the existing dialog dimensions; fit the form to the dialog.
+   Other entity editors (services/professionals) retain their own sizing. */
+.profileDialog{
+  height:min(620px,calc(100dvh - 84px));
+  display:flex;flex-direction:column;
+  overflow:visible;
+  padding:16px 20px;
+}
+.profileDialog .header{flex:none;margin-bottom:8px;gap:8px}
+.profileDialog .header h2{font-size:19px;line-height:1.2}
+.profileDialog .header p{font-size:11px;line-height:1.35;margin-top:3px}
+.profileDialog .header button{width:32px;height:32px;flex-basis:32px}
+.profileDialog .editorForm{display:flex;flex-direction:column;flex:1;min-height:0;gap:8px}
+.profileDialog .imageField{gap:4px;flex:none}
+.profileDialog .imageFieldHeading{min-height:14px}
+.profileDialog .imageFieldHeading strong,.profileDialog .imagePickerContent>strong{font-size:12px;line-height:1.2}
+.profileDialog .imagePickerCard{padding:7px 10px;gap:10px;border-radius:9px}
+.profileDialog .imageLargePreview{width:66px;height:66px;flex-basis:66px;border-radius:9px}
+.profileDialog .imagePickerContent{gap:5px}
+.profileDialog .imagePickerActions{gap:5px}
+.profileDialog .imageUploadAction,.profileDialog .cropButton{min-height:30px;font-size:10px;padding:0 8px}
+.profileDialog .editorField{font-size:12px;line-height:1.2;gap:3px}
+.profileDialog .fieldControl input,.profileDialog .fieldWithIcon input{min-height:34px;font-size:12px}
+.profileDialog .fieldWithIcon input{padding-right:30px}
+.profileDialog .fieldIcon{right:9px;font-size:12px}
+.profileDialog .editorError{font-size:11px;line-height:1.3}
+.profileDialog .editorSubmit{flex:none;min-height:38px;font-size:12px;margin-top:auto}
+@media(max-width:560px){
+  .profileDialog{height:min(620px,calc(100dvh - 20px));padding:12px 14px}
+}
+@media(max-height:640px){
+  .profileDialog{padding:12px 16px}
+  .profileDialog .header{margin-bottom:6px}
+  .profileDialog .editorForm{gap:6px}
+  .profileDialog .imageLargePreview{width:52px;height:52px;flex-basis:52px}
+  .profileDialog .imagePickerCard{padding:5px 8px;gap:8px}
+  .profileDialog .imageUploadAction,.profileDialog .cropButton{min-height:28px}
+  .profileDialog .fieldControl input,.profileDialog .fieldWithIcon input{min-height:32px}
+  .profileDialog .editorSubmit{min-height:34px}
+}
+/* At exceptionally short viewport heights (e.g. mobile keyboard), allow the
+   outer overlay to move rather than clip controls or scroll the card itself. */
+@media(max-height:440px){
+  .profileBackdrop{overflow-y:auto;place-items:start center}
+  .profileDialog{max-height:none;height:auto;min-height:340px;margin:auto 0}
+}

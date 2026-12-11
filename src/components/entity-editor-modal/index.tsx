@@ -10,10 +10,11 @@ type EntityEditorModalProps = {
   description?: string;
   busy?: boolean;
   cropOpen?: boolean;
+  variant?: "default" | "profile";
 };
 
 export function EntityEditorModal({
-  title, children, onClose, description, busy = false, cropOpen = false,
+  title, children, onClose, description, busy = false, cropOpen = false, variant = "default",
 }: EntityEditorModalProps) {
   useEffect(() => {
     if (cropOpen) return;
@@ -25,8 +26,8 @@ export function EntityEditorModal({
   }, [busy, cropOpen, onClose]);
 
   return (
-    <div className={styles.backdrop} role="presentation">
-      <section className={styles.dialog} role="dialog" aria-modal="true" aria-label={title}>
+    <div className={`${styles.backdrop} ${variant === "profile" ? styles.profileBackdrop : ""}`} role="presentation">
+      <section className={`${styles.dialog} ${variant === "profile" ? styles.profileDialog : ""}`} data-variant={variant} role="dialog" aria-modal="true" aria-label={title}>
         <header className={styles.header}>
           <div>
             <h2>{title}</h2>

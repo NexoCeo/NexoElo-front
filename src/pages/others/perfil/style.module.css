@@ -363,3 +363,11 @@
 
 /* Mesmo cartao visual compartilhado entre perfis, sem alterar formulario de edicao. */
 .profileShell{width:min(100%,920px);margin:0 auto;}
+
+/* Keep the original single-column order; use two columns only when the
+   viewport is too short to fit the complete profile form comfortably. */
+.profileFields{display:grid;gap:7px;min-width:0}
+.profileFields > [role="alert"]{grid-column:1/-1}
+@media(max-height:640px){
+  .profileFields{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
+}

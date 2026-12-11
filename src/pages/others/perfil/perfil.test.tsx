@@ -153,6 +153,7 @@ describe("Perfil", () => {
       fireEvent.click(screen.getByRole("button", { name: "Editar perfil" }));
 
       const dialog = screen.getByRole("dialog", { name: "Editar perfil" });
+      expect(dialog).toHaveAttribute("data-variant", "profile");
       expect(within(dialog).getByLabelText(papel === "PROFISSIONAL" ? "Nome" : "Nome fantasia")).toBeInTheDocument();
       if (papel === "EMPRESA") expect(within(dialog).getByLabelText("Razão social")).toHaveValue("Empresa Teste Ltda");
       else expect(within(dialog).queryByLabelText("Razão social")).not.toBeInTheDocument();
