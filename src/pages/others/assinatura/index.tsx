@@ -2,7 +2,8 @@ import { planoPagoDaUrl, limiteTokensWhatsApp } from "@/services/plano-assinatur
 import { isAxiosError } from "axios";
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { FaCheck, FaTimes, FaShieldAlt } from "react-icons/fa";
+import { FaCheck, FaShieldAlt } from "react-icons/fa";
+import { LuCalendarDays, LuZap, LuCrown } from "react-icons/lu";
 import { useUser } from "@/context/UserContext";
 import { useNotification } from "@/context/NotificationContext";
 import { consultarAssinatura, sincronizarAssinatura, iniciarCheckout, alterarPlano, atualizarRecursosAtivos, listarRecursosPlano, abrirPortal, planos, type AssinaturaAtual, type RecursoPlano } from "@/services/assinatura-service";
@@ -198,10 +199,15 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
           <div className={styles.grid} aria-label={t("subscription.available")}>
         {planos.map(plano => {
           const atual = assinatura?.Plano === plano.id;
+          const PlanIcon = plano.id === "ESSENCIAL" ? LuCalendarDays : plano.id === "INTERMEDIARIO" ? LuZap : LuCrown;
+          const tokensWhatsApp = limiteTokensWhatsApp(plano.id);
           return (
             <article key={plano.id} className={`${styles.card} ${plano.id === "INTERMEDIARIO" ? styles.featured : ""}`}>
               <div className={styles.cardTop}>
-                <h3 className={styles.cardName}>{nomes[plano.id] ?? plano.nome}</h3>
+                <div className={styles.planIdentity}>
+                  <PlanIcon className={`${styles.planIcon} ${plano.id === "ESSENCIAL" ? styles.essentialIcon : plano.id === "INTERMEDIARIO" ? styles.intermediateIcon : styles.premiumIcon}`} aria-hidden="true" />
+                  <h3 className={styles.cardName}>{nomes[plano.id] ?? plano.nome}</h3>
+                </div>
                 {atual ? <span className={styles.tag}>{t("subscription.current")}</span> : plano.id === "INTERMEDIARIO" ? <span className={styles.tag}>{t("subscription.mostPopular")}</span> : null}
               </div>
               <p className={styles.price}>{reais.format(plano.valor)} <small>/{t("subscription.month")}</small></p>
@@ -213,28 +219,19 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
               <ul className={styles.features}>
                 <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> {plano.id === "PREMIUM" ? t("subscription.allServices") : `${plano.id === "ESSENCIAL" ? 4 : 8} ${t("subscription.services").toLowerCase()}`}</li>
                 <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /><span>{plano.id === "PREMIUM" ? t("subscription.allPros") : `${plano.id === "ESSENCIAL" ? 2 : 4} ${t("subscription.professionals")}`} <span className={styles.comingSoon}>{t("subscription.companyOnly")}</span></span></li>
-                <li className={styles.feature}>
-                  {plano.relatorios ? <FaCheck className={styles.featureIcon} aria-hidden="true" /> : <FaTimes className={styles.off} aria-hidden="true" />}
-                  <span className={plano.relatorios ? "" : styles.off}>{plano.relatorios ? t("subscription.reports") : t("subscription.noReports")}</span>
-                </li>
+                {plano.relatorios && (
+                  <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{t("subscription.reports")}</span></li>
+                )}
                 <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> {t("subscription.agenda")}</li>
-                <li className={styles.feature}>
-                  {plano.id === "PREMIUM"
-                    ? <FaCheck className={styles.featureIcon} aria-hidden="true" />
-                    : <FaTimes className={styles.off} aria-hidden="true" />}
-                  <span className={plano.id === "PREMIUM" ? "" : styles.off}>
-                    {t("subscription.metrics")}
-                  </span>
-                </li>
-                <li className={styles.feature}>
-                  {limiteTokensWhatsApp(plano.id) > 0
-                    ? <FaCheck className={styles.featureIcon} aria-hidden="true" />
-                    : <FaTimes className={styles.off} aria-hidden="true" />}
-                  <span className={limiteTokensWhatsApp(plano.id) > 0 ? "" : styles.off}>
-                    {t("subscription.whatsappAutomation")}
-                    {limiteTokensWhatsApp(plano.id) > 0 && <> · {limiteTokensWhatsApp(plano.id).toLocaleString(lang === "pt" ? "pt-BR" : "en-US")} {t("wh.tokensPerMonth")} <span className={styles.comingSoon}>{t("subscription.inDevelopment")}</span></>}
-                  </span>
-                </li>
+                {plano.id === "PREMIUM" && (
+                  <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{t("subscription.metrics")}</span></li>
+                )}
+                {tokensWhatsApp > 0 && (
+                  <li className={styles.feature}>
+                    <FaCheck className={styles.featureIcon} aria-hidden="true" />
+                    <span>{t("subscription.whatsappAutomation")} · {tokensWhatsApp.toLocaleString(lang === "pt" ? "pt-BR" : "en-US")} {t("wh.tokensPerMonth")}</span>
+                  </li>
+                )}
               </ul>
               <button className={styles.button} type="button"
                 disabled={carregandoRecursos || Boolean(pending) || (Boolean(usuario?.Id) && (loading || !assinatura || atual))}
