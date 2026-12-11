@@ -33,7 +33,6 @@
 .card>.button{flex:0 0 42px;margin-top:auto;background:var(--plan-button);color:var(--theme-on-primary)}
 .essential>.button{background:color-mix(in srgb,var(--theme-warning) 24%,var(--theme-background2));color:var(--theme-text);border:1px solid var(--theme-warning)}
 .card .tag{background:color-mix(in srgb,var(--plan-accent) 16%,var(--theme-background2));color:var(--plan-accent)}
-.card .recommendedTag{background:var(--theme-success-soft);color:var(--theme-success-text)}
 .feature{display:flex;align-items:start;gap:8px;font-size:12px;line-height:1.4;min-width:0;overflow-wrap:anywhere}
 .feature>svg{flex-shrink:0}
 .feature>span{min-width:0}
@@ -42,7 +41,7 @@
 .companyFeature{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:clamp(10px,3.5cqw,11.5px);letter-spacing:-.15px;line-height:1.4}
 .companyFeature>span{flex-shrink:0}
 @container (max-width:250px){.companyFeature{font-size:10px;gap:3px}.companyBadge{font-size:8px;padding:2px 3px}}
-.companyBadge{display:inline-block;padding:3px 4px;border:1px solid var(--theme-primary);border-radius:999px;background:var(--theme-primary-soft);color:var(--theme-primary-text);font-size:9px;font-weight:700;line-height:1.15;white-space:nowrap;letter-spacing:-.2px}
+.companyBadge{display:inline-block;padding:3px 4px;border:1px solid var(--plan-accent);border-radius:999px;background:color-mix(in srgb,var(--plan-accent) 16%,var(--theme-background2));color:var(--plan-accent);font-size:9px;font-weight:700;line-height:1.15;white-space:nowrap;letter-spacing:-.2px}
 .button{width:100%;min-height:38px;border:0;border-radius:9px;background:var(--theme-primary,#2563eb);color:#fff;font-size:12px;font-weight:700;cursor:pointer;padding:9px 10px}
 .button:disabled{opacity:.6;cursor:not-allowed}
 .secondaryButton{min-height:34px;border:1px solid var(--theme-bottom,#475569);background:transparent;color:inherit;padding:6px 12px;border-radius:8px;font-weight:600;font-size:12px;cursor:pointer}
