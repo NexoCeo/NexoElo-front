@@ -221,8 +221,21 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
               <ul className={styles.features}>
                 <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> {plano.id === "PREMIUM" ? t("subscription.allServices") : `${texto("Até", "Up to")} ${plano.id === "ESSENCIAL" ? 4 : 8} ${t("subscription.services").toLowerCase()}`}</li>
                 <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /><span className={styles.companyFeature}><span>{`${texto("Até", "Up to")} ${plano.id === "ESSENCIAL" ? 2 : plano.id === "INTERMEDIARIO" ? 4 : 10} ${t("subscription.professionals")}`}</span><span className={styles.companyBadge}>{t("subscription.companyOnly")}</span></span></li>
+                {tokensWhatsApp > 0 && (
+                  <li className={styles.feature}>
+                    <FaCheck className={styles.featureIcon} aria-hidden="true" />
+                    <span>{t("subscription.whatsappAutomation")} · {tokensWhatsApp.toLocaleString(lang === "pt" ? "pt-BR" : "en-US")} {t("wh.tokensPerMonth")}</span>
+                  </li>
+                )}
                 {plano.relatorios && (
-                  <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{t("subscription.reports")}</span></li>
+                  plano.id === "INTERMEDIARIO" ? (
+                    <>
+                      <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{texto("Relatório financeiro", "Financial report")}</span></li>
+                      <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{texto("Relatório de serviços", "Service report")}</span></li>
+                    </>
+                  ) : (
+                    <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{t("subscription.reports")}</span></li>
+                  )
                 )}
                 {plano.id === "ESSENCIAL" ? (
                   <>
@@ -235,12 +248,6 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
                 )}
                 {plano.id === "PREMIUM" && (
                   <li className={styles.feature}><FaCheck className={styles.featureIcon} aria-hidden="true" /> <span>{t("subscription.metrics")}</span></li>
-                )}
-                {tokensWhatsApp > 0 && (
-                  <li className={styles.feature}>
-                    <FaCheck className={styles.featureIcon} aria-hidden="true" />
-                    <span>{t("subscription.whatsappAutomation")} · {tokensWhatsApp.toLocaleString(lang === "pt" ? "pt-BR" : "en-US")} {t("wh.tokensPerMonth")}</span>
-                  </li>
                 )}
               </ul>
               <button className={styles.button} type="button"
