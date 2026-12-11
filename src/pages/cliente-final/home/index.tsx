@@ -433,6 +433,15 @@ export default function ClienteFinalHome() {
   }, [cliente?.Id, cliente?.FotoPerfil]);
   const returnSection = (location.state as { section?: HomeSection } | null)?.section;
   const [activeSection, setActiveSection] = useState<HomeSection>(returnSection === "perfil" ? "perfil" : "home");
+
+  // Sessões de checkout criadas antes da atualização ainda podem retornar
+  // com o parâmetro legado. Limpa a URL sem recarregar ou adicionar ao histórico.
+  useEffect(() => {
+    const retorno = new URLSearchParams(location.search).get("pagamento");
+    if (retorno !== "retorno" && retorno !== "cancelado") return;
+    setActiveSection("home");
+    navigate("/cliente-final/home", { replace: true });
+  }, [location.search, navigate]);
   const [historyFilter, setHistoryFilter] = useState<HistoryStatusFilter>("all");
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [editProfileBusy, setEditProfileBusy] = useState(false);

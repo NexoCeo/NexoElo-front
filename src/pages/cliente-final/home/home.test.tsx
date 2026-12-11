@@ -57,7 +57,7 @@ function render(ui: ReactElement) {
 
 function LocationProbe() {
   const location = useLocation();
-  return <output data-testid="location">{location.pathname}</output>;
+  return <output data-testid="location">{location.pathname}{location.search}</output>;
 }
 
 describe("ClienteFinalHome", () => {
@@ -126,6 +126,18 @@ describe("ClienteFinalHome", () => {
       ServicoNome: "Corte",
       ProfissionalNome: "Profissional Teste",
     });
+  });
+
+  it.each(["retorno", "cancelado"])("limpa o parâmetro legado do checkout (%s) e abre Início", async (retorno) => {
+    render(
+      <MemoryRouter initialEntries={["/cliente-final/home?pagamento=" + retorno]}>
+        <ClienteFinalHome />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/cliente-final\/home$/));
+    expect(screen.getByRole("tab", { name: "Início" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByText("Corte")).toBeInTheDocument();
   });
 
   it("exibe pagamento presencial junto aos demais dados, sem consulta adicional", async () => {
