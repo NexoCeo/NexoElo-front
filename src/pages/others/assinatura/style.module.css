@@ -27,8 +27,8 @@
 .price{display:flex;align-items:baseline;gap:4px;margin:0;font-size:clamp(23px,2.3vw,32px);font-weight:750;letter-spacing:-.045em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .price small{font-size:12px;font-weight:450;letter-spacing:0;color:var(--theme-text-muted,#a6afbf)}
 .description{font-size:12px;line-height:1.5;color:var(--theme-text-muted,#a6afbf);margin:0}
-.card>.price{flex:0 0 60px;line-height:1.2;align-items:baseline;white-space:nowrap;color:var(--plan-accent);padding:6px 0 14px;border-bottom:1px solid var(--theme-bottom)}
-.card>.description{flex:0 0 32px;min-height:0;display:flex;align-items:flex-start;overflow-wrap:anywhere}
+.card>.price{flex:0 0 48px;line-height:1.2;align-items:baseline;white-space:nowrap;color:var(--plan-accent);padding:0 0 9px;border-bottom:1px solid var(--theme-bottom)}
+.card>.description{flex:0 0 20px;min-height:0;display:flex;align-items:flex-start;overflow-wrap:anywhere}
 .features{padding:2px 0;margin:0;list-style:none;display:grid;gap:18px;grid-auto-rows:max-content;flex:1 1 0;min-height:0;align-content:start;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:thin}
 .card>.button{flex:0 0 42px;margin-top:auto;background:var(--plan-button);color:var(--theme-on-primary)}
 .essential>.button{background:color-mix(in srgb,var(--theme-warning) 24%,var(--theme-background2));color:var(--theme-text);border:1px solid var(--theme-warning)}
