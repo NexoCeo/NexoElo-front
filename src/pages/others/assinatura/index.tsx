@@ -2,7 +2,7 @@ import { planoPagoDaUrl, limiteTokensWhatsApp } from "@/services/plano-assinatur
 import { isAxiosError } from "axios";
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { FaCheck, FaTimes } from "react-icons/fa";
+import { FaCheck, FaTimes, FaShieldAlt } from "react-icons/fa";
 import { useUser } from "@/context/UserContext";
 import { useNotification } from "@/context/NotificationContext";
 import { consultarAssinatura, sincronizarAssinatura, iniciarCheckout, alterarPlano, atualizarRecursosAtivos, listarRecursosPlano, abrirPortal, planos, type AssinaturaAtual, type RecursoPlano } from "@/services/assinatura-service";
@@ -183,8 +183,15 @@ export default function MinhaAssinatura({ publicView = false }: { publicView?: b
 
       {mostrarPlanos && (
         <section id="subscription-plan-list" className={styles.plansSection}>
-          <div className={styles.publicHeading}>
-            <div><h1>{texto("Encontre o plano ideal para seu negócio", "Find the right plan for your business")}</h1><p>{texto("Compare recursos e escolha conforme sua operação cresce.", "Compare features and choose as your business grows.")}</p></div>
+          <div className={styles.publicHeading} style={internalPlans ? { justifyContent: "center", alignItems: "center", textAlign: "center" } : undefined}>
+            <div style={internalPlans ? { width: "100%" } : undefined}>
+              <h1>{texto("Seu negócio, seu próximo nível.", "Your business, your next level.")}</h1>
+              <p>{texto("Escolha o plano ideal para o momento do seu negócio.", "Choose the ideal plan for your business right now.")}</p>
+              <p style={{ display: "flex", alignItems: "center", justifyContent: internalPlans ? "center" : "flex-start", gap: 7, marginTop: 10, fontSize: 12, fontWeight: 600 }}>
+                <FaShieldAlt className={styles.active} aria-hidden="true" />
+                {texto("Planos com cobrança mensal", "Plans billed monthly")}
+              </p>
+            </div>
             {publicView && <button className={styles.secondaryButton} type="button" onClick={() => navigate(usuario?.Id ? roleBase + "/assinatura" : "/global/login")}>{texto("Voltar", "Back")}</button>}
           </div>
           {internalPlans && validRequestedPlan && <p className={styles.description} style={{marginBottom:14}}>Você selecionou o plano <strong>{nomes[validRequestedPlan]}</strong>. Confira os benefícios e confirme a contratação abaixo.</p>}
