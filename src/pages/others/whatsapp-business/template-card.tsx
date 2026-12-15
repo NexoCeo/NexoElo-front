@@ -43,7 +43,7 @@ export default function WhatsAppTemplateCard({ lang }: { lang: "pt" | "en" }) {
     } finally {lock.current=false; if(valid.current && !abort.signal.aborted)setBusy(false);}
   }
   if(!active)return null;
-  const statusLabel = (s:string) => ({NAO_CRIADO:pt?"Não cadastrado":"Not created",PENDING:pt?"Em análise":"Pending",APPROVED:pt?"Aprovado":"Approved",REJECTED:pt?"Rejeitado":"Rejected",PAUSED:pt?"Pausado":"Paused",DISABLED:pt?"Desativado":"Disabled"}[s]??s);
+  const statusLabel = (s:string) => (({NAO_CRIADO:pt?"Não cadastrado":"Not created",PENDING:pt?"Em análise":"Pending",APPROVED:pt?"Aprovado":"Approved",REJECTED:pt?"Rejeitado":"Rejected",PAUSED:pt?"Pausado":"Paused",DISABLED:pt?"Desativado":"Disabled"} as Record<string,string>)[s]??s);
   return <section className={styles.card + " " + styles.tokenCard} aria-labelledby="wh-template-title">
     <div className={styles.sectionHeading}><div><span className={styles.sectionKicker}>{pt?"ADMINISTRAÇÃO · TESTES":"ADMINISTRATION · TESTING"}</span><h2 id="wh-template-title">{pt?"Modelos padronizados":"Standard templates"}</h2></div><button type="button" className={styles.secondary} disabled={busy} onClick={()=>void run()}>{busy?(pt?"Consultando...":"Loading..."):(pt?"Consultar modelos":"Check templates")}</button></div>
     <p className={styles.helperText}>{pt?"Catálogo da NexoElo na conta de testes da NexoCeo. A criação solicita análise à Meta e não envia mensagens. Os modelos serão preenchidos automaticamente com os dados dos agendamentos e clientes.":"NexoElo catalog in NexoCeo's test account. Creation requests Meta review and does not send messages. Templates will be populated automatically from bookings and customers."}</p>
