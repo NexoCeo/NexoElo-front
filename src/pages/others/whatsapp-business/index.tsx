@@ -108,7 +108,7 @@ export default function WhatsAppBusiness() {
   }
   async function save() {
     setBusy(true); 
-    try { await salvarPreferenciasWhatsApp(preferences); showNotification({type:"success",title:"WhatsApp Business",message:t("wh.saved")}); await refresh(); }
+    try { await salvarPreferenciasWhatsApp({...preferences,confirmacoes:true,lembretes:true,promocoes:marketingAllowed}); showNotification({type:"success",title:"WhatsApp Business",message:t("wh.saved")}); await refresh(); }
     catch { showNotification({type:"error",title:"WhatsApp Business",message:t("wh.saveFailed")}); }
     finally { setBusy(false); }
   }
@@ -131,7 +131,7 @@ export default function WhatsAppBusiness() {
     { label: t("wh.cost"), value: reais(status?.consumoMes ?? 0, lang), icon: <FaShieldAlt /> }
   ];
   const automations = [
-    { key: "confirmacoes", label: t("wh.confirmations"), detail: t("wh.confirmationDesc"), icon: <FaCheckCircle /> },
+    { key: "confirmacoes", label: t("wh.confirmations"), detail: lang==="pt"?"Confirmações, cancelamentos e reagendamentos automáticos.":"Automatic confirmations, cancellations and rescheduling.", icon: <FaCheckCircle /> },
     { key: "lembretes", label: t("wh.reminders"), detail: t("wh.reminderDesc"), icon: <FaRegClock /> },
     { key: "promocoes", label: t("wh.promotions"), detail: t("wh.promotionDesc"), icon: <FaBullhorn /> }
   ] as const;
@@ -185,9 +185,9 @@ export default function WhatsAppBusiness() {
     </section>
     <section className={styles.settingsGrid}>
       <div className={styles.card}>
-        <div className={styles.cardTop}><div className={styles.cardTopIcon}><FaCog aria-hidden="true" /></div><div><span className={styles.sectionKicker}>{t("wh.preferences")}</span><h2>{t("wh.automations")}</h2><p className={styles.muted}>{t("wh.automationsDesc")}</p></div></div>
-        <div className={styles.automationList}>{automations.filter(item => item.key !== "promocoes" || marketingAllowed).map(item => <label className={styles.automationRow} key={item.key}><span className={styles.automationIcon}>{item.icon}</span><span className={styles.automationText}><strong>{item.label}</strong><small>{item.detail}</small></span><span className={styles.switch}><input type="checkbox" checked={preferences[item.key]} disabled={!connected || busy} onChange={e => setPreferences(old => ({...old, [item.key]: e.target.checked}))} /><span className={styles.switchTrack} /></span></label>)}</div>
-        <div className={styles.inlineNotice}><FaExclamationTriangle aria-hidden="true" /> {t("wh.automationsWarning")}</div>
+        <div className={styles.cardTop}><div className={styles.cardTopIcon}><FaCog aria-hidden="true" /></div><div><span className={styles.sectionKicker}>{t("wh.preferences")}</span><h2>{t("wh.automations")}</h2><p className={styles.muted}>{lang==="pt"?"Automações incluídas no seu plano, sem necessidade de ativação manual.":"Automations included in your plan, with no manual activation required."}</p></div></div>
+        <div className={styles.automationList}>{automations.filter(item => item.key !== "promocoes" || marketingAllowed).map(item => <div className={styles.automationRow} key={item.key}><span className={styles.automationIcon}>{item.icon}</span><span className={styles.automationText}><strong>{item.label}</strong><small>{item.detail}</small></span><span className={styles.helperText}>{lang==="pt"?"Incluído":"Included"}</span></div>)}</div>
+        <div className={styles.inlineNotice}><FaExclamationTriangle aria-hidden="true" /> {lang==="pt"?"O envio depende da conexão, aprovação dos modelos, consentimento do cliente e saldo disponível.":"Sending requires a connection, approved templates, customer consent and available balance."}</div>
       </div>
       <div className={styles.card}>
         <div className={styles.cardTop}><div className={styles.cardTopIcon}><FaRegClock aria-hidden="true" /></div><div><span className={styles.sectionKicker}>{t("wh.control")}</span><h2>{t("wh.sendSettings")}</h2><p className={styles.muted}>{t("wh.sendSettingsDesc")}</p></div></div>
