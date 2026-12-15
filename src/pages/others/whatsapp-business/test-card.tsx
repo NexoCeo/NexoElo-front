@@ -4,6 +4,7 @@ import { FaPaperPlane, FaShieldAlt } from "react-icons/fa";
 import api from "@/services/api";
 import { AUTH_SESSION_CHANGED } from "@/services/auth-token";
 import styles from "./style.module.css";
+import WhatsAppTemplateCard from "./template-card";
 
 type TestStatus = { habilitado: boolean; configurado: boolean; destinatario: string | null };
 type SendResult = { aceito: boolean; mensagemId: string; entregaConfirmada: boolean };
@@ -71,7 +72,8 @@ export default function WhatsAppTestCard({ lang }: { lang: "pt" | "en" }) {
   }
 
   if (!status) return null;
-  return <section className={styles.card + " " + styles.tokenCard} aria-labelledby="wh-test-title">
+  return <>
+  <section className={styles.card + " " + styles.tokenCard} aria-labelledby="wh-test-title">
     <div className={styles.cardTop}>
       <div className={styles.cardTopIcon}><FaShieldAlt aria-hidden="true" /></div>
       <div><span className={styles.sectionKicker}>{pt ? "ACESSO RESTRITO" : "RESTRICTED ACCESS"}</span>
@@ -88,5 +90,7 @@ export default function WhatsAppTestCard({ lang }: { lang: "pt" | "en" }) {
       <button type="submit" className={styles.button} disabled={busy || !text.trim()}><FaPaperPlane aria-hidden="true" />{busy ? (pt ? "Enviando..." : "Sending...") : (pt ? "Enviar mensagem de teste" : "Send test message")}</button>
       {feedback && <p role={feedback.ok ? "status" : "alert"} className={styles.inlineNotice} style={{ overflowWrap: "anywhere" }}>{feedback.message}</p>}
     </form>}
-  </section>;
+  </section>
+  {status.configurado && <WhatsAppTemplateCard lang={lang} />}
+  </>;
 }
