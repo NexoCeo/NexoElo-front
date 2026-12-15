@@ -9,6 +9,8 @@ import { listarHistoricoAgendamentos } from "@/services/agendamento-service";
 import { getClienteFinalUser } from "@/services/cliente-final-auth-token";
 import type { Agendamento } from "@/types/agendamento";
 import styles from "./style.module.css";
+import api from "@/services/api";
+type Consent = {prestadorId:number;nome:string;utilidade:boolean;marketing:boolean};
 
 type ClientPreferences = {
   favoriteProfessional: string;
@@ -48,6 +50,11 @@ export default function ClienteFinalPreferencias() {
   const [appointments, setAppointments] = useState<Agendamento[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [consents,setConsents]=useState<Consent[]>([]);
+  const [consentError,setConsentError]=useState(false);
+  const [savingConsent,setSavingConsent]=useState(false);
+  useEffect(()=>{const controller=new AbortController();setConsents([]);if(cliente?.Id)void api.get<Consent[]>("WhatsappBusiness/consentimento",{signal:controller.signal}).then(r=>{if(!controller.signal.aborted)setConsents(r.data);}).catch(()=>{if(!controller.signal.aborted)setConsentError(true);});return ()=>controller.abort();},[cliente?.Id]);
+  async function changeConsent(id:number,category:"utilidade"|"marketing",value:boolean){if(savingConsent)return;setSavingConsent(true);setConsentError(false);try{await api.put(`WhatsappBusiness/consentimento/${id}/${category.toUpperCase()}`,{autorizado:value});setConsents(old=>old.map(x=>x.prestadorId===id?{...x,[category]:value}:x));}catch{setConsentError(true);}finally{setSavingConsent(false);}}
 
   useEffect(() => {
     let mounted = true;
@@ -179,6 +186,7 @@ export default function ClienteFinalPreferencias() {
             ? "Os favoritos são sugeridos com base no seu histórico e salvos neste navegador."
             : "Favorites are suggested from your history and saved in this browser."}</p>
         </section>
+        <section className={styles.preferencesCard} aria-label="WhatsApp"><h2>WhatsApp</h2><p>{lang==="pt"?"Escolha quais estabelecimentos podem enviar mensagens. A autorização é opcional e pode ser revogada.":"Choose which businesses may message you. Consent is optional and can be withdrawn."}</p>{consents.map(x=><div key={x.prestadorId}><strong>{x.nome}</strong><label><input type="checkbox" checked={x.utilidade} disabled={savingConsent} onChange={e=>void changeConsent(x.prestadorId,"utilidade",e.target.checked)}/>{lang==="pt"?"Atualizações de agendamentos":"Booking updates"}</label><label><input type="checkbox" checked={x.marketing} disabled={savingConsent} onChange={e=>void changeConsent(x.prestadorId,"marketing",e.target.checked)}/>{lang==="pt"?"Promoções e convites de retorno":"Promotions and return invitations"}</label></div>)}{consentError&&<p role="alert">{lang==="pt"?"Não foi possível consultar ou salvar as autorizações.":"Could not load or save consent."}</p>}</section>
       </main>
     </div>
   );
