@@ -48,7 +48,7 @@ export default function WhatsAppBusiness() {
       const response = await buscarStatusWhatsApp();
       setStatus(response);
       setStatusError(false);
-      setPreferences(old => ({ ...old, confirmacoes: response.confirmacoes, lembretes: response.lembretes, promocoes: response.promocoes, horasAntecedencia: response.horasAntecedencia ?? old.horasAntecedencia, limiteMensalReais: response.limiteMensalReais ?? old.limiteMensalReais }));
+      setPreferences(old => ({ ...old, confirmacoes: response.confirmacoes, lembretes: response.lembretes, promocoes: response.promocoes && (response.tokens?.marketing?.limite ?? 0) > 0, horasAntecedencia: response.horasAntecedencia ?? old.horasAntecedencia, limiteMensalReais: response.limiteMensalReais ?? old.limiteMensalReais }));
       setAvailable(response.integracaoDisponivel === true);
     } catch { setAvailable(false); setStatusError(true); setStatus(null); }
     finally { setInitialLoading(false); }
@@ -120,6 +120,8 @@ export default function WhatsAppBusiness() {
   }
   const connected = Boolean(status?.conectado);
   const tokens = status?.tokens;
+  const marketing = tokens?.marketing;
+  const marketingAllowed = (marketing?.limite ?? 0) > 0;
   const numero = (valor: number) => valor.toLocaleString(lang === "pt" ? "pt-BR" : "en-US");
   const metrics = [
     { label: t("wh.sent"), value: status?.mensagensEnviadas ?? 0, icon: <FaPaperPlane /> },
@@ -169,6 +171,8 @@ export default function WhatsAppBusiness() {
           <div><span>{t("wh.tokensLimit")}</span><strong>{numero(tokens.limite)}</strong></div>
         </div>
         <progress className={styles.tokenProgress} value={Math.min(tokens.usados,tokens.limite)} max={Math.max(1,tokens.limite)} aria-label={t("wh.tokensUsed")} />
+        <p className={styles.helperText}>{lang === "pt" ? "Utilidade: 1 token por mensagem. Marketing: 10 tokens por mensagem." : "Utility: 1 token per message. Marketing: 10 tokens per message."}</p>
+        {marketing && (marketingAllowed ? <><div className={styles.sectionHeading}><h2>{lang === "pt" ? "Limite promocional" : "Marketing cap"}</h2><small>{numero(marketing.limite)} {lang === "pt" ? "tokens do saldo total" : "tokens from total balance"}</small></div><progress className={styles.tokenProgress} value={Math.min(marketing.usados,marketing.limite)} max={marketing.limite} aria-label={lang === "pt" ? "Tokens promocionais utilizados" : "Marketing tokens used"}/><p className={styles.helperText}>{numero(marketing.disponiveis)} {lang === "pt" ? "tokens disponíveis para marketing" : "marketing tokens available"} · {numero(Math.floor(marketing.disponiveis / marketing.custoPorMensagem))} {lang === "pt" ? "mensagens promocionais restantes" : "remaining promotional messages"}</p></> : <p className={styles.helperText}>{lang === "pt" ? "Mensagens promocionais exclusivas do Premium." : "Promotional messages are exclusive to Premium."}</p>)}
         <p className={styles.muted}>{t("wh.tokensRenew")} {tokens.renovaEm.split("-").reverse().join("/")}</p>
         {!status?.enviosDisponiveis && <p className={styles.helperText}>{t("wh.tokensPending")}</p>}
       </> : <p role="status" className={styles.muted}>{statusError ? t("wh.tokensError") : t("wh.tokensUnavailable")}</p>}
@@ -180,7 +184,7 @@ export default function WhatsAppBusiness() {
     <section className={styles.settingsGrid}>
       <div className={styles.card}>
         <div className={styles.cardTop}><div className={styles.cardTopIcon}><FaCog aria-hidden="true" /></div><div><span className={styles.sectionKicker}>{t("wh.preferences")}</span><h2>{t("wh.automations")}</h2><p className={styles.muted}>{t("wh.automationsDesc")}</p></div></div>
-        <div className={styles.automationList}>{automations.map(item => <label className={styles.automationRow} key={item.key}><span className={styles.automationIcon}>{item.icon}</span><span className={styles.automationText}><strong>{item.label}</strong><small>{item.detail}</small></span><span className={styles.switch}><input type="checkbox" checked={preferences[item.key]} disabled={!connected || busy} onChange={e => setPreferences(old => ({...old, [item.key]: e.target.checked}))} /><span className={styles.switchTrack} /></span></label>)}</div>
+        <div className={styles.automationList}>{automations.filter(item => item.key !== "promocoes" || marketingAllowed).map(item => <label className={styles.automationRow} key={item.key}><span className={styles.automationIcon}>{item.icon}</span><span className={styles.automationText}><strong>{item.label}</strong><small>{item.detail}</small></span><span className={styles.switch}><input type="checkbox" checked={preferences[item.key]} disabled={!connected || busy} onChange={e => setPreferences(old => ({...old, [item.key]: e.target.checked}))} /><span className={styles.switchTrack} /></span></label>)}</div>
         <div className={styles.inlineNotice}><FaExclamationTriangle aria-hidden="true" /> {t("wh.automationsWarning")}</div>
       </div>
       <div className={styles.card}>
