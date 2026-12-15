@@ -3,36 +3,43 @@ import { useTheme } from "@/context/ThemeContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useEffect, useState, type CSSProperties } from "react";
 import api from "@/services/api";
+import PeriodFilter,{usePeriodFilter} from "@/components/period-filter";
 import { AUTH_SESSION_CHANGED } from "@/services/auth-token";
 import styles from "../analise-dados/style.module.css";
 
-type Preview = { dias:number; marketingPermitido:boolean; lembretes24h:number; inativosPotenciais:number|null; exemplosLembrete:{cliente:string;servico:string;estabelecimento:string;data:string;hora:string}[]; enviosDisponiveis:boolean };
+type Preview = { marketingPermitido:boolean; inativosMetricas:number|null; lembretes24h:number; inativosPotenciais:number|null; exemplosLembrete:{cliente:string;servico:string;estabelecimento:string;data:string;hora:string}[]; enviosDisponiveis:boolean };
 export default function MarketingAutomations() {
   const {theme}=useTheme();
   const {t,lang}=useLanguage();
   const pt=lang==="pt";
-  const [days,setDays]=useState(90);
+  const filter=usePeriodFilter(undefined,false,"metrics");
+  const {range,periodoValido}=filter;
   const [preview,setPreview]=useState<Preview|null>(null);
   const [error,setError]=useState(false);
   const [loading,setLoading]=useState(true);
+  const [marketingAllowed,setMarketingAllowed]=useState(false);
   const [sessionValid,setSessionValid]=useState(true);
   useEffect(()=>{
     if(!sessionValid)return;
     const controller=new AbortController();
     setPreview(null);setLoading(true);setError(false);
-    const clear=()=>{controller.abort();setPreview(null);setSessionValid(false);setLoading(false);};
+    const clear=()=>{controller.abort();setPreview(null);setMarketingAllowed(false);setSessionValid(false);setLoading(false);};
     window.addEventListener(AUTH_SESSION_CHANGED,clear);
-    void api.get<Preview>("WhatsappBusiness/automacoes/previa",{params:{dias:days},signal:controller.signal})
-      .then(({data})=>{if(!controller.signal.aborted)setPreview(data);})
+    const start=new Date(range.inicio+"T00:00:00");
+    const end=new Date(range.fim+"T00:00:00");end.setDate(end.getDate()+1);
+    const params=periodoValido?{inicioPeriodo:start.toISOString(),fimPeriodo:end.toISOString()}:{};
+    void api.get<Preview>("WhatsappBusiness/automacoes/previa",{params,signal:controller.signal})
+      .then(({data})=>{if(!controller.signal.aborted){setPreview(data);setMarketingAllowed(data.marketingPermitido);}})
       .catch(()=>{if(!controller.signal.aborted)setError(true);})
       .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return ()=>{controller.abort();window.removeEventListener(AUTH_SESSION_CHANGED,clear);};
-  },[days,sessionValid]);
+  },[range.inicio,range.fim,periodoValido,sessionValid]);
   const vars={"--analysis-panel":theme.colors.background2,"--analysis-text":theme.colors.text,"--analysis-muted":theme.colors.inactive,"--analysis-border":theme.colors.bottom,"--analysis-primary":theme.colors.primary} as CSSProperties;
   return <main className={styles.container} style={vars}>
     <section className={`${styles.section} ${styles.marketingSection}`}>
       <div className={styles.sectionHead}><div className={styles.sectionName}><FaChartLine aria-hidden="true"/><span>{t("analytics.marketing")}</span></div><p>{t("analytics.marketingDescription")}</p></div>
       <p className={styles.note}>{pt?"Simulação com dados reais. Nenhuma mensagem será enviada e nenhum token será descontado. Consentimento e demais regras ainda precisam ser validados.":"Preview with actual data. No messages or token deductions. Consent and other rules still need validation."}</p>
+      {marketingAllowed&&<div className={styles.sharedPeriodFilters}><PeriodFilter filter={filter}/></div>}
       {loading&&<p role="status">{pt?"Consultando agendamentos...":"Loading appointments..."}</p>}
       {error&&<p role="alert">{pt?"Não foi possível consultar as automações. Verifique o plano e tente atualizar a página.":"Unable to load automations. Check your plan and refresh."}</p>}
       {preview&&<>
@@ -40,7 +47,7 @@ export default function MarketingAutomations() {
         {preview.exemplosLembrete.map((item,i)=><div className={styles.automation} key={i}><div><strong>{pt?"Prévia individual":"Individual preview"}</strong><span>{`Olá, ${item.cliente}. Lembramos do seu agendamento de ${item.servico} em ${item.estabelecimento}, no dia ${item.data} às ${item.hora}. Até breve.`}</span></div></div>)}
         {preview.marketingPermitido&&<>
           <div className={styles.automation}><FaUsers aria-hidden="true"/><div><strong>{pt?"Recuperação de clientes":"Customer reactivation"}</strong><span>{pt?"Clientes potencialmente inativos · 10 tokens por mensagem":"Potentially inactive customers · 10 tokens per message"}</span></div><strong>{preview.inativosPotenciais??"—"}</strong></div>
-          <label>{pt?"Período de inatividade (simulação)":"Inactivity period (preview)"} <select value={days} onChange={e=>setDays(Number(e.target.value))} style={{background:theme.colors.background2,color:theme.colors.text,border:"1px solid "+theme.colors.bottom,padding:8,borderRadius:8}}>{[30,60,90,120,180,365].map(d=><option key={d} value={d}>{d} {pt?"dias":"days"}</option>)}</select></label>
+          <p className={styles.note}>{pt?"Não recorrentes nas métricas (todos os profissionais):":"Non-returning in metrics (all professionals):"} {preview.inativosMetricas??"—"}. {pt?"A recuperação exclui clientes sem telefone válido, que já retornaram ou têm retorno agendado.":"Reactivation excludes customers without a valid phone, who have already returned or have an upcoming booking."}</p>
         </>}
         {!preview.marketingPermitido&&<p className={styles.note}>{pt?"Recuperação de clientes exclusiva do Premium.":"Customer reactivation is Premium only."}</p>}
       </>}
