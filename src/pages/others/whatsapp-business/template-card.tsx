@@ -37,7 +37,9 @@ export default function WhatsAppTemplateCard({ lang }: { lang: "pt" | "en" }) {
       if(!valid.current || abort.signal.aborted) return;
       const detail = isAxiosError(e) ? e.response?.data?.erro : null;
       const code = isAxiosError(e) ? e.response?.data?.metaCodigo : null;
-      setError((typeof detail === "string" ? detail : pt ? "Não foi possível consultar a Meta. Atualize a lista antes de tentar novamente." : "Unable to reach Meta. Refresh before trying again.")+(typeof code==="number" ? " (Meta: "+code+")" : ""));
+      const subcode = isAxiosError(e) ? e.response?.data?.metaSubcodigo : null;
+      const metaDetail = isAxiosError(e) ? e.response?.data?.metaDetalhe : null;
+      setError((typeof detail === "string" ? detail : pt ? "Não foi possível consultar a Meta. Atualize a lista antes de tentar novamente." : "Unable to reach Meta. Refresh before trying again.")+(typeof code==="number" ? " (Meta: "+code+(typeof subcode==="number" ? "/"+subcode : "")+")" : "")+(typeof metaDetail==="string" ? " — "+metaDetail : ""));
       setLoaded(false);
       if(isAxiosError(e) && e.response?.status===404) {setActive(false);setModels([]);}
     } finally {lock.current=false; if(valid.current && !abort.signal.aborted)setBusy(false);}
@@ -46,10 +48,11 @@ export default function WhatsAppTemplateCard({ lang }: { lang: "pt" | "en" }) {
   const statusLabel = (s:string) => (({NAO_CRIADO:pt?"Não cadastrado":"Not created",PENDING:pt?"Em análise":"Pending",APPROVED:pt?"Aprovado":"Approved",REJECTED:pt?"Rejeitado":"Rejected",PAUSED:pt?"Pausado":"Paused",DISABLED:pt?"Desativado":"Disabled"} as Record<string,string>)[s]??s);
   return <section className={styles.card + " " + styles.tokenCard} aria-labelledby="wh-template-title">
     <div className={styles.sectionHeading}><div><span className={styles.sectionKicker}>{pt?"ADMINISTRAÇÃO · TESTES":"ADMINISTRATION · TESTING"}</span><h2 id="wh-template-title">{pt?"Modelos padronizados":"Standard templates"}</h2></div><button type="button" className={styles.secondary} disabled={busy} onClick={()=>void run()}>{busy?(pt?"Consultando...":"Loading..."):(pt?"Consultar modelos":"Check templates")}</button></div>
-    <p className={styles.helperText}>{pt?"Catálogo da NexoElo na conta de testes da NexoCeo. A criação solicita análise à Meta e não envia mensagens. Os modelos serão preenchidos automaticamente com os dados dos agendamentos e clientes.":"NexoElo catalog in NexoCeo's test account. Creation requests Meta review and does not send messages. Templates will be populated automatically from bookings and customers."}</p>
+    <p className={styles.helperText}>{pt?"Catálogo da NexoElo na conta de testes da NexoCeo. A criação solicita análise à Meta e não envia mensagens. As prévias usam dados fictícios; nos futuros envios automáticos, nome, serviço, estabelecimento, data e hora serão obtidos do cadastro e agendamento de cada cliente.":"NexoElo catalog in NexoCeo's test account. Creation requests Meta review and does not send messages. Previews use fictional data; future automated sends will use each customer's actual booking and profile."}</p>
     {error && <p role="alert" className={styles.inlineNotice}>{error}</p>}
     <div className={styles.automationList}>{models.map(m=><article className={styles.automationRow} key={m.chave} style={{display:"block",cursor:"default"}}>
       <div className={styles.sectionHeading}><div><strong>{pt?m.titulo:titles[m.chave]??m.titulo}</strong><p className={styles.helperText}>{m.categoria==="MARKETING"?(pt?"Marketing · Premium":"Marketing · Premium"):(pt?"Utilidade · Intermediário e Premium":"Utility · Intermediate and Premium")} · {m.tokens} {pt?"token(s) por envio":"token(s) per send"}</p></div><span className={m.aprovado?styles.connected:styles.disconnected}>{m.aprovado?<FaCheckCircle/>:<FaRegClock/>}{statusLabel(m.status)}</span></div>
+      <p className={styles.helperText}>{pt?"Prévia com dados fictícios":"Preview with fictional data"}</p>
       <p className={styles.muted}>{m.texto.replace(/\{\{(\d+)\}\}/g,(_,n:string)=>m.exemplos[Number(n)-1]??"")}</p>
       <p className={styles.helperText}>{m.nome} · pt_BR</p>
       {m.status!=="NAO_CRIADO"&&!m.compativel&&<p role="status" className={styles.inlineNotice}>{pt?"Modelo remoto divergente. Não será usado para disparos.":"Remote template differs. It will not be used for sending."}</p>}
