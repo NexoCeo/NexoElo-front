@@ -71,6 +71,27 @@ export default function WhatsAppTestCard({ lang }: { lang: "pt" | "en" }) {
     }
   }
 
+  async function linkAccount() {
+    if(sending.current || !status?.configurado)return;
+    sending.current=true;setBusy(true);setFeedback(null);
+    const current=generation.current;
+    const controller=new AbortController();pending.current=controller;
+    try {
+      const {data}=await api.post<{conectado:boolean}>("WhatsappBusiness/test-mode/vincular",null,{signal:controller.signal,timeout:25000});
+      if(generation.current!==current)return;
+      if(!data.conectado)throw new Error("Unexpected response");
+      setFeedback({ok:true,message:pt?"Conta vinculada. Atualize a página para consultar as preferências.":"Account linked. Refresh to see preferences."});
+    } catch(error) {
+      if(generation.current!==current)return;
+      const detail=isAxiosError(error)?error.response?.data?.erro:null;
+      const code=isAxiosError(error)?error.response?.data?.metaCodigo:null;
+      setFeedback({ok:false,message:(typeof detail==="string"?detail:pt?"Não foi possível vincular a conta.":"Could not link account.")+(typeof code==="number"?" (Meta: "+code+")":"")});
+    } finally {
+      sending.current=false;pending.current=null;
+      if(generation.current===current)setBusy(false);
+    }
+  }
+
   if (!status) return null;
   return <>
   <section className={styles.card + " " + styles.tokenCard} aria-labelledby="wh-test-title">
@@ -82,6 +103,8 @@ export default function WhatsAppTestCard({ lang }: { lang: "pt" | "en" }) {
       </div>
     </div>
     {!status.configurado ? <p role="status" className={styles.muted}>{pt ? "Configuração de teste incompleta no servidor." : "Test configuration is incomplete on the server."}</p> : <form className={styles.formFields} onSubmit={e => { e.preventDefault(); void send(); }}>
+      <p className={styles.helperText}>{pt?"Vincule a conta existente da NexoCeo a este estabelecimento de homologação. Nenhum disparo comercial será ativado.":"Link the existing NexoCeo account to this test establishment. Commercial sending remains disabled."}</p>
+      <button type="button" className={styles.secondary} disabled={busy} onClick={()=>void linkAccount()}><FaShieldAlt aria-hidden="true"/>{pt?"Vincular conta de testes":"Link test account"}</button>
       <label className={styles.label} htmlFor="wh-test-recipient">{pt ? "Destinatário autorizado" : "Authorized recipient"}</label>
       <input id="wh-test-recipient" className={styles.input} value={status.destinatario ? "+" + status.destinatario : ""} readOnly />
       <label className={styles.label} htmlFor="wh-test-text">{pt ? "Mensagem de teste" : "Test message"}</label>
