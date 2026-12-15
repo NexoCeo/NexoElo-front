@@ -8,6 +8,7 @@ import { FaWhatsapp, FaCheckCircle, FaExclamationTriangle, FaPaperPlane, FaRegCl
 import { buscarStatusWhatsApp, obterConfiguracaoCadastro, concluirCadastro, salvarPreferenciasWhatsApp, desconectarWhatsApp, type WhatsAppStatus, type WhatsAppPreferencias } from "@/services/whatsapp-business-service";
 import styles from "./style.module.css";
 import WhatsAppTestCard from "./test-card";
+import WhatsAppTemplateCard from "./template-card";
 import LoadingState from "@/components/loading-state";
 import { usePageRevalidation } from "@/hooks/usePageRevalidation";
 
@@ -162,6 +163,7 @@ export default function WhatsAppBusiness() {
       </div>
     </section>
     <WhatsAppTestCard lang={lang} />
+    {connected && <WhatsAppTemplateCard lang={lang} commercial />}
     <section className={styles.card + " " + styles.tokenCard} aria-label={t("wh.tokensTitle")}>
       <div className={styles.sectionHeading}><div><span className={styles.sectionKicker}>{t("wh.control")}</span><h2>{t("wh.tokensTitle")}</h2></div></div>
       {tokens ? <>
