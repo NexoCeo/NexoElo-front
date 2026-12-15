@@ -19,6 +19,7 @@ export type WhatsAppStatus = {
   mensagensEnviadas?: number;
   mensagensEntregues?: number;
   mensagensFalhas?: number;
+  mensagensPendentes?: number;
 };
 
 export type WhatsAppPreferencias = Pick<WhatsAppStatus, "confirmacoes" | "lembretes" | "promocoes"> & {

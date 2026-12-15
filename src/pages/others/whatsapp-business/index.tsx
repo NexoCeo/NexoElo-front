@@ -127,6 +127,7 @@ export default function WhatsAppBusiness() {
   const metrics = [
     { label: t("wh.sent"), value: status?.mensagensEnviadas ?? 0, icon: <FaPaperPlane /> },
     { label: t("wh.delivered"), value: status?.mensagensEntregues ?? 0, icon: <FaCheckCircle /> },
+    { label: lang==="pt"?"Aguardando processamento":"Pending processing", value: status?.mensagensPendentes ?? 0, icon: <FaRegClock /> },
     { label: t("wh.failed"), value: status?.mensagensFalhas ?? 0, icon: <FaExclamationTriangle /> },
     { label: t("wh.cost"), value: reais(status?.consumoMes ?? 0, lang), icon: <FaShieldAlt /> }
   ];
@@ -180,7 +181,7 @@ export default function WhatsAppBusiness() {
       </> : <p role="status" className={styles.muted}>{statusError ? t("wh.tokensError") : t("wh.tokensUnavailable")}</p>}
     </section>
     <section className={styles.metricsSection} aria-labelledby="metrics-title">
-      <div className={styles.sectionHeading}><div><span className={styles.sectionKicker}>{t("wh.overview")}</span><h2 id="metrics-title">{t("wh.summary")}</h2></div><small className={styles.muted}>{t("wh.metricsNote")}</small></div>
+      <div className={styles.sectionHeading}><div><span className={styles.sectionKicker}>{t("wh.overview")}</span><h2 id="metrics-title">{t("wh.summary")}</h2></div><small className={styles.muted}>{lang==="pt"?"Indicadores do mês atual":"Current month indicators"}</small></div>
       <div className={styles.metricGrid}>{metrics.map(item => <div className={styles.metricCard} key={item.label}><div className={styles.metricIcon}>{item.icon}</div><span className={styles.metricLabel}>{item.label}</span><strong className={styles.metricValue}>{item.value}</strong></div>)}</div>
     </section>
     <section className={styles.settingsGrid}>
