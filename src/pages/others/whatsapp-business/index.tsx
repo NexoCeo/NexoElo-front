@@ -7,6 +7,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { FaWhatsapp, FaCheckCircle, FaExclamationTriangle, FaPaperPlane, FaRegClock, FaBullhorn, FaExternalLinkAlt, FaCog, FaShieldAlt, FaArrowRight } from "react-icons/fa";
 import { buscarStatusWhatsApp, obterConfiguracaoCadastro, concluirCadastro, salvarPreferenciasWhatsApp, desconectarWhatsApp, type WhatsAppStatus, type WhatsAppPreferencias } from "@/services/whatsapp-business-service";
 import styles from "./style.module.css";
+import WhatsAppTestCard from "./test-card";
 import LoadingState from "@/components/loading-state";
 import { usePageRevalidation } from "@/hooks/usePageRevalidation";
 
@@ -158,6 +159,7 @@ export default function WhatsAppBusiness() {
         <span className={styles.microCopy}>{t("wh.secureMeta")}</span>
       </div>
     </section>
+    <WhatsAppTestCard lang={lang} />
     <section className={styles.card + " " + styles.tokenCard} aria-label={t("wh.tokensTitle")}>
       <div className={styles.sectionHeading}><div><span className={styles.sectionKicker}>{t("wh.control")}</span><h2>{t("wh.tokensTitle")}</h2></div></div>
       {tokens ? <>
