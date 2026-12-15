@@ -13,7 +13,7 @@ export default function MarketingAutomations() {
   const {t,lang}=useLanguage();
   const pt=lang==="pt";
   const filter=usePeriodFilter(undefined,false,"metrics");
-  const {range,periodoValido}=filter;
+  const {range,periodoValido,consultandoDias}=filter;
   const [preview,setPreview]=useState<Preview|null>(null);
   const [error,setError]=useState(false);
   const [loading,setLoading]=useState(true);
@@ -40,21 +40,30 @@ export default function MarketingAutomations() {
     setPreview(null);setLoading(true);setError(false);
     const clear=()=>{controller.abort();setPreview(null);setQueue([]);setHistory([]);setMonths(null);setSavedMonths(null);setMarketingAllowed(false);setSessionValid(false);setLoading(false);};
     window.addEventListener(AUTH_SESSION_CHANGED,clear);
+    const cleanup=()=>{controller.abort();window.removeEventListener(AUTH_SESSION_CHANGED,clear);};
+    // Wait for the shared period filter to restore its selection before requesting a preview.
+    if(consultandoDias)return cleanup;
+    if(!periodoValido){setLoading(false);return cleanup;}
     const start=new Date(range.inicio+"T00:00:00");
     const end=new Date(range.fim+"T00:00:00");end.setDate(end.getDate()+1);
-    const params=periodoValido?{inicioPeriodo:start.toISOString(),fimPeriodo:end.toISOString()}:{};
+    if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start){
+      setLoading(false);return cleanup;
+    }
+    const params={inicioPeriodo:start.toISOString(),fimPeriodo:end.toISOString()};
     void api.get<Preview>("WhatsappBusiness/automacoes/previa",{params,signal:controller.signal})
       .then(({data})=>{if(!controller.signal.aborted){setPreview(data);setMarketingAllowed(data.marketingPermitido);}})
       .catch(()=>{if(!controller.signal.aborted)setError(true);})
       .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
-    return ()=>{controller.abort();window.removeEventListener(AUTH_SESSION_CHANGED,clear);};
-  },[range.inicio,range.fim,periodoValido,sessionValid]);
+    return cleanup;
+  },[range.inicio,range.fim,periodoValido,consultandoDias,sessionValid]);
   const vars={"--analysis-panel":theme.colors.background2,"--analysis-text":theme.colors.text,"--analysis-muted":theme.colors.inactive,"--analysis-border":theme.colors.bottom,"--analysis-primary":theme.colors.primary} as CSSProperties;
   return <main className={styles.container} style={vars}>
     <section className={`${styles.section} ${styles.marketingSection}`}>
       <div className={styles.sectionHead}><div className={styles.sectionName}><FaChartLine aria-hidden="true"/><span>{t("analytics.marketing")}</span></div><p>{t("analytics.marketingDescription")}</p></div>
       <p className={styles.note}>{pt?"Simulação com dados reais. Nenhuma mensagem será enviada e nenhum token será descontado. Consentimento e demais regras ainda precisam ser validados.":"Preview with actual data. No messages or token deductions. Consent and other rules still need validation."}</p>
-      {marketingAllowed&&<><div className={styles.sharedPeriodFilters}><PeriodFilter filter={filter}/></div><div className={styles.automation}><div><strong>{pt?"Período da recuperação automática":"Automatic recovery period"}</strong><span>{pt?"Configuração persistida, independente do filtro de consulta acima.":"Saved setting, independent of the preview filter above."}</span></div><select aria-label={pt?"Período automático":"Automatic period"} value={months??""} disabled={months===null||savingPeriod} onChange={e=>setMonths(Number(e.target.value))}>{months===null&&<option value="">—</option>}{[3,6,12,24].map(n=><option value={n} key={n}>{n} {pt?"meses":"months"}</option>)}</select><button type="button" disabled={months===null||months===savedMonths||savingPeriod} onClick={()=>void savePeriod()}>{pt?"Salvar":"Save"}</button></div>{periodMessage&&<p role="status">{periodMessage}</p>}</>}
+      {(marketingAllowed||(!preview&&!consultandoDias&&!periodoValido&&sessionValid))&&<div className={styles.sharedPeriodFilters}><PeriodFilter filter={filter}/></div>}
+      {marketingAllowed&&<><div className={styles.automation}><div><strong>{pt?"Período da recuperação automática":"Automatic recovery period"}</strong><span>{pt?"Configuração persistida, independente do filtro de consulta acima.":"Saved setting, independent of the preview filter above."}</span></div><select aria-label={pt?"Período automático":"Automatic period"} value={months??""} disabled={months===null||savingPeriod} onChange={e=>setMonths(Number(e.target.value))}>{months===null&&<option value="">—</option>}{[3,6,12,24].map(n=><option value={n} key={n}>{n} {pt?"meses":"months"}</option>)}</select><button type="button" disabled={months===null||months===savedMonths||savingPeriod} onClick={()=>void savePeriod()}>{pt?"Salvar":"Save"}</button></div>{periodMessage&&<p role="status">{periodMessage}</p>}</>}
+      {!loading&&!periodoValido&&sessionValid&&<p role="status">{pt?"Selecione um período válido para consultar as automações.":"Select a valid period to view automations."}</p>}
       {loading&&<p role="status">{pt?"Consultando agendamentos...":"Loading appointments..."}</p>}
       {error&&<p role="alert">{pt?"Não foi possível consultar as automações. Verifique o plano e tente atualizar a página.":"Unable to load automations. Check your plan and refresh."}</p>}
       {preview&&<>
