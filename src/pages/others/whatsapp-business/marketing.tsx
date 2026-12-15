@@ -19,11 +19,15 @@ export default function MarketingAutomations() {
   const [loading,setLoading]=useState(true);
   const [marketingAllowed,setMarketingAllowed]=useState(false);
   const [sessionValid,setSessionValid]=useState(true);
+  const [queue,setQueue]=useState<{evento:string;estado:string;quantidade:number}[]>([]);
+  const [queueError,setQueueError]=useState(false);
+  const [refresh,setRefresh]=useState(0);
+  useEffect(()=>{if(!sessionValid)return;const controller=new AbortController();void api.get<{itens:{evento:string;estado:string;quantidade:number}[]}>("WhatsappBusiness/fila",{signal:controller.signal}).then(r=>{if(!controller.signal.aborted){setQueue(r.data.itens);setQueueError(false);}}).catch(()=>{if(!controller.signal.aborted)setQueueError(true);});return ()=>controller.abort();},[refresh,sessionValid]);
   useEffect(()=>{
     if(!sessionValid)return;
     const controller=new AbortController();
     setPreview(null);setLoading(true);setError(false);
-    const clear=()=>{controller.abort();setPreview(null);setMarketingAllowed(false);setSessionValid(false);setLoading(false);};
+    const clear=()=>{controller.abort();setPreview(null);setQueue([]);setMarketingAllowed(false);setSessionValid(false);setLoading(false);};
     window.addEventListener(AUTH_SESSION_CHANGED,clear);
     const start=new Date(range.inicio+"T00:00:00");
     const end=new Date(range.fim+"T00:00:00");end.setDate(end.getDate()+1);
@@ -52,5 +56,6 @@ export default function MarketingAutomations() {
         {!preview.marketingPermitido&&<p className={styles.note}>{pt?"Recuperação de clientes exclusiva do Premium.":"Customer reactivation is Premium only."}</p>}
       </>}
     </section>
+    <section className={styles.section}><div className={styles.sectionHead}><div className={styles.sectionName}><FaEnvelope/><span>{pt?"Histórico de processamento":"Processing history"}</span></div><button type="button" onClick={()=>setRefresh(n=>n+1)}>{pt?"Atualizar":"Refresh"}</button></div>{queueError?<p role="alert">{pt?"Histórico indisponível.":"History unavailable."}</p>:queue.length===0?<p>{pt?"Nenhuma mensagem registrada.":"No recorded messages."}</p>:queue.map(x=><div className={styles.automation} key={x.evento+":"+x.estado}><div><strong>{x.evento}</strong><span>{x.estado}</span></div><strong>{x.quantidade}</strong></div>)}</section>
   </main>;
 }
