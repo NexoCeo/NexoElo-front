@@ -14,7 +14,7 @@ import { usePageRevalidation } from "@/hooks/usePageRevalidation";
 
 declare global { interface Window { FB?: { init: (options: Record<string, unknown>) => void; login: (callback: (data: { authResponse?: { code?: string } }) => void, options: Record<string, unknown>) => void; }; } }
 
-const defaults: WhatsAppPreferencias = { confirmacoes: true, lembretes: true, promocoes: false, horasAntecedencia: 24, limiteMensalReais: 50 };
+const defaults: WhatsAppPreferencias = { confirmacoes: true, lembretes: true, promocoes: false, horasAntecedencia: 2, limiteMensalReais: 50 };
 const reais = (value: number, lang: "pt" | "en") => new Intl.NumberFormat(lang === "en" ? "en-US" : "pt-BR", { style: "currency", currency: "BRL" }).format(value);
 async function carregarFacebookSdk(appId: string, language: "pt" | "en", graphVersion: string): Promise<void> {
   if (!document.getElementById("facebook-jssdk")) {
@@ -49,7 +49,7 @@ export default function WhatsAppBusiness() {
       const response = await buscarStatusWhatsApp();
       setStatus(response);
       setStatusError(false);
-      setPreferences(old => ({ ...old, confirmacoes: response.confirmacoes, lembretes: response.lembretes, promocoes: response.promocoes && (response.tokens?.marketing?.limite ?? 0) > 0, horasAntecedencia: response.horasAntecedencia ?? old.horasAntecedencia, limiteMensalReais: response.limiteMensalReais ?? old.limiteMensalReais }));
+      setPreferences(old => ({ ...old, confirmacoes: response.confirmacoes, lembretes: response.lembretes, promocoes: response.promocoes && (response.tokens?.marketing?.limite ?? 0) > 0, horasAntecedencia: 2, limiteMensalReais: response.limiteMensalReais ?? old.limiteMensalReais }));
       setAvailable(response.integracaoDisponivel === true);
     } catch { setAvailable(false); setStatusError(true); setStatus(null); }
     finally { setInitialLoading(false); }
@@ -194,7 +194,8 @@ export default function WhatsAppBusiness() {
         <div className={styles.cardTop}><div className={styles.cardTopIcon}><FaRegClock aria-hidden="true" /></div><div><span className={styles.sectionKicker}>{t("wh.control")}</span><h2>{t("wh.sendSettings")}</h2><p className={styles.muted}>{t("wh.sendSettingsDesc")}</p></div></div>
         <div className={styles.formFields}>
           <label className={styles.label} htmlFor="horas">{t("wh.reminderHours")} <span>{t("wh.hoursUnit")}</span></label>
-          <input id="horas" className={styles.input} type="number" min={1} max={168} value={preferences.horasAntecedencia} disabled={!connected || busy} onChange={e => setPreferences(old => ({...old, horasAntecedencia: Number(e.target.value)}))} />
+          <input id="horas" className={styles.input} type="number" value={2} readOnly />
+          <p className={styles.helperText}>{lang==="pt"?"O lembrete é programado automaticamente para duas horas antes do atendimento.":"Reminders are automatically scheduled two hours before the appointment."}</p>
           <label className={styles.label} htmlFor="limite">{t("wh.monthlyBudget")} <span>(R$)</span></label>
           <input id="limite" className={styles.input} type="number" min={0} step={5} value={preferences.limiteMensalReais} disabled={!connected || busy} onChange={e => setPreferences(old => ({...old, limiteMensalReais: Number(e.target.value)}))} />
           <p className={styles.helperText}>{t("wh.budgetWarning")}</p>
